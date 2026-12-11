@@ -133,7 +133,7 @@ async function loadTrack(){
   if(trackLoaded)return;trackLoaded=true;trackMsg.textContent='';
   try{
     const res=await fetch(TRACK_URL,{cache:'no-cache'});if(!res.ok)throw new Error('HTTP '+res.status);
-    let html=await res.text();const inject='<base href="'+TRACK_URL+'">';
+    let html=await res.text();const inject='<base href="'+TRACK_URL+'"><style>.footer-gil .gil-detail span:nth-child(2),.footer-gil>div:nth-child(2){display:none !important}body:has(#tabBattle.active) .item-price-sub,body:has(#tabBattle.active) .price-tag{display:none !important}</style>';  // 戦闘アイテムはほぼ売らないので、戦闘アイテムのギルと総合計は出さない(素材のギルだけ残す)
     html=/<head[^>]*>/i.test(html)?html.replace(/<head[^>]*>/i,m=>m+inject):inject+html;
     trackFrame.srcdoc=html;
   }catch(e){trackLoaded=false;trackMsg.textContent='ドロップツールを読み込めませんでした（ネットにつながっていないと使えません）';}
