@@ -30,6 +30,8 @@ h2{margin:0 0 10px;font-size:16px;color:#aaa;font-weight:normal}
 </style></head><body>
 <header>
 <button id="share">ゲーム画面を共有</button>
+<button id="cam" title="OBSの仮想カメラの映像から読み取ります。Chromeの「共有中」の帯が出ず、次に開いたときは自動で始まります">OBSの仮想カメラから読む</button>
+<button id="stop" hidden style="background:#8a3a3a">読み取りを止める</button>
 <label class="btn">動画ファイルで試す<input type="file" id="file" accept="video/*"></label>
 <button id="clear">履歴を消す</button>
 <label class="rate">読み取りの頻度
@@ -136,7 +138,7 @@ async function loadTrack(){
     let html=await res.text();const inject='<base href="'+TRACK_URL+'"><style>*:not(pre):not(code){font-family:"UD Digi Kyokasho NK","UD Digi Kyokasho NK-R","UD デジタル 教科書体 NK-R","UD デジタル 教科書体 NK","Yu Gothic UI","Meiryo",sans-serif !important}</style>';
     html=/<head[^>]*>/i.test(html)?html.replace(/<head[^>]*>/i,m=>m+inject):inject+html;
     // 戦闘アイテムはほぼ売らないので、戦闘アイテムの値段はフェニックスの尾だけ出す(合計も素材+フェニックスの尾)
-    html+='<scr'+'ipt>(function(){var P=\'フェニックスの尾\';function fix(){try{var b=currentMode===\'battle\';document.querySelectorAll(\'.slot-card\').forEach(function(c){var n=c.querySelector(\'.item-name\'),p=c.querySelector(\'.item-price-sub\');if(p)p.style.display=(b&&n&&n.textContent!==P)?\'none\':\'\';});document.querySelectorAll(\'.item-add-btn\').forEach(function(x){var p=x.querySelector(\'.price-tag\');if(p)p.style.display=(b&&x.textContent.indexOf(P)<0)?\'none\':\'\';});var ph=state.battle.slots.reduce(function(s,x){return s+(x&&x.name===P?(DATA.battle.allMap[P]||0)*x.qty:0)},0),mat=calcGil(\'material\');var bt=document.getElementById(\'batGilText\');bt.textContent=ph.toLocaleString()+\'G\';if(bt.parentNode.firstChild.nodeType===3)bt.parentNode.firstChild.textContent=P+\': \';document.getElementById(\'totalGilText\').textContent=(mat+ph).toLocaleString()+\' GIL\';}catch(e){}}var g=renderGrid,d=renderDropPanel;renderGrid=function(){g.apply(this,arguments);fix();};renderDropPanel=function(){d.apply(this,arguments);fix();};})();</scr'+'ipt>';
+    html+='<scr'+'ipt>(function(){var P=\'フェニックスの尾\';function fix(){try{var b=currentMode===\'battle\';document.querySelectorAll(\'.slot-card\').forEach(function(c){var n=c.querySelector(\'.item-name\'),p=c.querySelector(\'.item-price-sub\');if(p)p.style.display=(b&&n&&n.textContent!==P)?\'none\':\'\';});document.querySelectorAll(\'.item-add-btn\').forEach(function(x){var p=x.querySelector(\'.price-tag\');if(p)p.style.display=(b&&x.textContent.indexOf(P)<0)?\'none\':\'\';});var ph=state.battle.slots.reduce(function(s,x){return s+(x&&x.name===P?(DATA.battle.allMap[P]||0)*x.qty:0)},0),mat=calcGil(\'material\');var bt=document.getElementById(\'batGilText\');bt.textContent=ph.toLocaleString()+\'G\';if(bt.parentNode.firstChild.nodeType===3)bt.parentNode.firstChild.textContent=P+\': \';document.getElementById(\'totalGilText\').textContent=(mat+ph).toLocaleString()+\' GIL\';}catch(e){}}if(typeof renderGrid!==\'function\')return;var g=renderGrid,d=renderDropPanel;renderGrid=function(){g.apply(this,arguments);fix();};renderDropPanel=function(){d.apply(this,arguments);fix();};})();</scr'+'ipt>';
     trackFrame.srcdoc=html;
   }catch(e){trackLoaded=false;trackMsg.textContent='ドロップツールを読み込めませんでした（ネットにつながっていないと使えません）';}
 }
@@ -278,17 +280,43 @@ function notifyUser(title,body){
 function setStatus(t,c){const e=document.getElementById('status');e.textContent=t;e.className=c||'';}
 function beep(){try{const ac=new AudioContext();[0,0.35,0.7].forEach(t=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=0.3;o.connect(g);g.connect(ac.destination);o.start(ac.currentTime+t);o.stop(ac.currentTime+t+0.2);});}catch(e){}}
 function start(){if(started)return;started=true;if(vid.requestVideoFrameCallback)vid.requestVideoFrameCallback(frame);else requestAnimationFrame(frame);}
+const stopBtn=document.getElementById('stop');
+// 取り込んだ映像(画面共有でもOBSの仮想カメラでも同じ)を読み取りにつなぐ
+async function useStream(st,label){
+  if(curTrack){try{curTrack.onended=null;curTrack.stop();}catch(_){}}
+  const tr=st.getVideoTracks()[0];curTrack=tr;
+  if('MediaStreamTrackProcessor' in window){mode='track';vid.pause();vid.srcObject=null;pump(tr);}
+  else{mode='video';vid.srcObject=st;await vid.play();start();}  // 古いブラウザ向け(このページが見えている間だけ読める)
+  setStatus(label,'on');stopBtn.hidden=false;
+  tr.onended=()=>{if(curTrack===tr){curTrack=null;setStatus('共有していません','');stopBtn.hidden=true;}};
+}
+// Chromeの「共有中」の帯を隠しても止められるよう、このページにも止めるボタンを置く
+stopBtn.onclick=()=>{if(curTrack){try{curTrack.onended=null;curTrack.stop();}catch(_){}curTrack=null;}setStatus('共有していません','');stopBtn.hidden=true;};
+const camPref=v=>{try{localStorage.setItem('dropReader.cam',v?'1':'0');}catch(e){}};
 document.getElementById('share').onclick=async()=>{
   try{const st=await navigator.mediaDevices.getDisplayMedia({video:capOpts(),audio:false});
-    curTrack=st.getVideoTracks()[0];
-    if('MediaStreamTrackProcessor' in window){mode='track';vid.pause();vid.srcObject=null;pump(curTrack);}
-    else{mode='video';vid.srcObject=st;await vid.play();start();}  // 古いブラウザ向け(このページが見えている間だけ読める)
-    setStatus('● 共有中（読み取りOK）','on');
-    st.getVideoTracks()[0].onended=()=>{setStatus('共有していません','');};
+    camPref(false);await useStream(st,'● 共有中（読み取りOK）');
   }catch(e){setStatus('共有できませんでした: '+e.message,'off');}
 };
+// OBSの仮想カメラから読む。カメラの許可は一度出せば覚えられるので、次からは開いただけで始められる
+async function startCam(auto){
+  const md=navigator.mediaDevices;
+  const want=id=>({video:Object.assign({width:{ideal:1280},height:{ideal:720},frameRate:{ideal:Math.max(RATE,10),max:60}},id?{deviceId:{exact:id}}:{}),audio:false});
+  const findObs=async()=>(await md.enumerateDevices()).find(d=>d.kind==='videoinput'&&/OBS/i.test(d.label));
+  try{
+    let dev=await findObs(),first=null;
+    if(!dev){ if(auto)return; first=await md.getUserMedia(want(null)); dev=await findObs(); }  // 初回は許可を求める(許可の前はカメラの名前が読めない)
+    if(!dev){ if(first)first.getTracks().forEach(t=>t.stop()); setStatus('OBSの仮想カメラが見つかりません（OBSで「仮想カメラ開始」を押してください）','off'); return; }
+    let st=first;
+    if(!st||st.getVideoTracks()[0].getSettings().deviceId!==dev.deviceId){ if(first)first.getTracks().forEach(t=>t.stop()); st=await md.getUserMedia(want(dev.deviceId)); }
+    camPref(true);await useStream(st,'● OBSから読み取り中');
+  }catch(e){ if(!auto)setStatus('OBSの仮想カメラを使えませんでした: '+e.message,'off'); }
+}
+document.getElementById('cam').onclick=()=>startCam(false);
+// 前回OBSの仮想カメラを使っていて、カメラの許可が出ていれば、開いたときに自動で始める
+(async()=>{try{if(localStorage.getItem('dropReader.cam')!=='1')return;const p=await navigator.permissions.query({name:'camera'});if(p.state==='granted')startCam(true);}catch(e){}})();
 document.getElementById('file').onchange=async e=>{
-  const f=e.target.files[0];if(!f)return;mode='video';if(curTrack){try{curTrack.stop();}catch(_){}curTrack=null;}vid.srcObject=null;vid.src=URL.createObjectURL(f);
+  const f=e.target.files[0];if(!f)return;mode='video';if(curTrack){try{curTrack.onended=null;curTrack.stop();}catch(_){}curTrack=null;}stopBtn.hidden=true;vid.srcObject=null;vid.src=URL.createObjectURL(f);
   await vid.play();setStatus('● 動画で試し中: '+f.name,'on');start();
 };
 document.getElementById('clear').onclick=()=>{document.getElementById('hist').innerHTML='';battle=0;};
