@@ -25,7 +25,7 @@ h2{margin:0 0 10px;font-size:16px;color:#aaa;font-weight:normal}
 #meter{font-size:12px;color:#777;margin-top:6px}
 [hidden]{display:none !important}
 .fed{color:#8fd19e;font-size:.85em}
-#track{width:100%;height:440px;border:0;border-radius:6px;background:#0b0f19;resize:vertical}
+#track{width:100%;height:520px;border:0;border-radius:6px;background:#0b0f19;resize:vertical}
 #trackMsg{margin-left:10px;font-size:13px;color:#f88}
 </style></head><body>
 <header>
@@ -120,7 +120,7 @@ function curItems(){
 }
 let curLine=null;
 // 読み取った結果を、ハブの「ドロップ」ツールへ送る(ハブの中で開いているときだけ)。見本のない名前は送らない。個数が読めなかったものは1個として入れる
-const inHub=(()=>{try{return parent!==self&&parent.location.origin===location.origin;}catch(e){return false;}})();
+const inHub=false;  // ハブの中でも外でも、このページの下に並べたドロップツールへ入れる
 const feedBox=document.getElementById('feedBox'),feedChk=document.getElementById('feed');
 let feedOn=true;try{feedOn=localStorage.getItem('dropReader.feed')!=='0';}catch(e){}
 if(inHub){feedBox.hidden=false;feedChk.checked=feedOn;feedChk.onchange=()=>{feedOn=feedChk.checked;try{localStorage.setItem('dropReader.feed',feedOn?'1':'0');}catch(e){}};}
@@ -133,7 +133,7 @@ async function loadTrack(){
   if(trackLoaded)return;trackLoaded=true;trackMsg.textContent='';
   try{
     const res=await fetch(TRACK_URL,{cache:'no-cache'});if(!res.ok)throw new Error('HTTP '+res.status);
-    let html=await res.text();const inject='<base href="'+TRACK_URL+'">';
+    let html=await res.text();const inject='<base href="'+TRACK_URL+'"><style>*:not(pre):not(code){font-family:"UD Digi Kyokasho NK","UD Digi Kyokasho NK-R","UD デジタル 教科書体 NK-R","UD デジタル 教科書体 NK","Yu Gothic UI","Meiryo",sans-serif !important}</style>';
     html=/<head[^>]*>/i.test(html)?html.replace(/<head[^>]*>/i,m=>m+inject):inject+html;
     // 戦闘アイテムはほぼ売らないので、戦闘アイテムの値段はフェニックスの尾だけ出す(合計も素材+フェニックスの尾)
     html+='<scr'+'ipt>(function(){var P=\'フェニックスの尾\';function fix(){try{var b=currentMode===\'battle\';document.querySelectorAll(\'.slot-card\').forEach(function(c){var n=c.querySelector(\'.item-name\'),p=c.querySelector(\'.item-price-sub\');if(p)p.style.display=(b&&n&&n.textContent!==P)?\'none\':\'\';});document.querySelectorAll(\'.item-add-btn\').forEach(function(x){var p=x.querySelector(\'.price-tag\');if(p)p.style.display=(b&&x.textContent.indexOf(P)<0)?\'none\':\'\';});var ph=state.battle.slots.reduce(function(s,x){return s+(x&&x.name===P?(DATA.battle.allMap[P]||0)*x.qty:0)},0),mat=calcGil(\'material\');var bt=document.getElementById(\'batGilText\');bt.textContent=ph.toLocaleString()+\'G\';if(bt.parentNode.firstChild.nodeType===3)bt.parentNode.firstChild.textContent=P+\': \';document.getElementById(\'totalGilText\').textContent=(mat+ph).toLocaleString()+\' GIL\';}catch(e){}}var g=renderGrid,d=renderDropPanel;renderGrid=function(){g.apply(this,arguments);fix();};renderDropPanel=function(){d.apply(this,arguments);fix();};})();</scr'+'ipt>';
