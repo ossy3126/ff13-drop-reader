@@ -203,10 +203,32 @@ rateSel.onchange=()=>{
 function endFrames(){return Math.max(2,Math.round(END_FRAMES*RATE/60)+1);}
 function need4(){return Math.min(N4,Math.max(2,Math.round(N4*RATE/20)));}
 // 1コマ分の読み取り。src は映像(video)か、取り込んだコマ(VideoFrame)。sw,sh はその大きさ
+// OBSの仮想カメラは、OBSの画面(16:9)の中にゲーム画面を収めた映像が来るので、左右や上下に黒い帯が付くことがある。
+// 帯の分だけ位置がずれて読めなくなるため、黒い帯を見つけて、その内側(ゲーム画面の部分)だけを読む。
+// 暗い場面を帯と間違えないよう、映像が始まってから見つけた帯のうち、いちばん細かった幅を使う
+let srcKind='share',bars=null;
+const barC=document.createElement('canvas'),barX=barC.getContext('2d',{willReadFrequently:true});
+function findBars(src,sw,sh){
+  const N=48,TH=14;let l=0,r=0,t=0,b=0;
+  // 横方向: 48行を抜き出して、端から続く真っ黒な列の数を数える
+  barC.width=sw;barC.height=N;barX.imageSmoothingEnabled=false;barX.drawImage(src,0,0,sw,sh,0,0,sw,N);
+  let d=barX.getImageData(0,0,sw,N).data;
+  const colDark=x=>{for(let y=0;y<N;y++){const i=(y*sw+x)*4;if(d[i]>TH||d[i+1]>TH||d[i+2]>TH)return false;}return true;};
+  const maxX=Math.floor(sw*0.2);while(l<maxX&&colDark(l))l++;while(r<maxX&&colDark(sw-1-r))r++;
+  // 縦方向: 48列を抜き出して、同じように数える
+  barC.width=N;barC.height=sh;barX.imageSmoothingEnabled=false;barX.drawImage(src,0,0,sw,sh,0,0,N,sh);
+  d=barX.getImageData(0,0,N,sh).data;
+  const rowDark=y=>{for(let x=0;x<N;x++){const i=(y*N+x)*4;if(d[i]>TH||d[i+1]>TH||d[i+2]>TH)return false;}return true;};
+  const maxY=Math.floor(sh*0.2);while(t<maxY&&rowDark(t))t++;while(b<maxY&&rowDark(sh-1-b))b++;
+  if(!bars||bars.sw!==sw||bars.sh!==sh)bars={sw,sh,l,r,t,b};
+  else{bars.l=Math.min(bars.l,l);bars.r=Math.min(bars.r,r);bars.t=Math.min(bars.t,t);bars.b=Math.min(bars.b,b);}
+}
 function processFrame(src,sw,sh){
-    wctx.drawImage(src,0,0,W,H);computeHP();
+    let cx=0,cy=0,cw=sw,ch=sh;
+    if(srcKind==='cam'){findBars(src,sw,sh);cx=bars.l;cy=bars.t;cw=sw-bars.l-bars.r;ch=sh-bars.t-bars.b;}
+    wctx.drawImage(src,cx,cy,cw,ch,0,0,W,H);computeHP();
     const h=ncc('H',HX,HY,6);
-    document.getElementById('meter').textContent='ITEMS検出の強さ: '+h.toFixed(2);
+    document.getElementById('meter').textContent='ITEMS検出の強さ: '+h.toFixed(2)+(srcKind==='cam'?'　／映像 '+sw+'×'+sh+'、黒い帯 左'+bars.l+' 右'+bars.r+' 上'+bars.t+' 下'+bars.b:'');
     if(h>=T_H){
       if(!inEv){inEv=true;best=[null,null,null,null];bestH=-1;bestScore=-1;cnt4=[0,0,0,0];}
       miss=0;const rd=readRows();
@@ -215,7 +237,7 @@ function processFrame(src,sw,sh){
       // 確かめ用の画像は、アイテムの行が一番よく読めた瞬間のものにする
       // (「ITEMS」の見出しが出た瞬間だと、まだ名前や個数が出ていないことがあるため)
       const sc=best.reduce((a,r)=>a+(r?(r.ns>=T_N?r.ns:0)+Math.max(0,r.ds):0),0);  // 名前は、読めたと言える強さのときだけ数える(消えかけの画面での弱い一致で撮り直さない)
-      if(bestH<0||sc>bestScore+0.01){bestScore=Math.max(sc,bestScore);bestH=h;sctx.drawImage(src,sw*(RX+20)/W,sh*(RY+26)/H,sw*420/W,sh*148/H,0,0,snap.width,snap.height);}
+      if(bestH<0||sc>bestScore+0.01){bestScore=Math.max(sc,bestScore);bestH=h;sctx.drawImage(src,cx+cw*(RX+20)/W,cy+ch*(RY+26)/H,cw*420/W,ch*148/H,0,0,snap.width,snap.height);}
     }else if(inEv){if(++miss>=endFrames()){inEv=false;finalize();}}
 }
 // 動画ファイルで試すとき用: 映像が1コマ進むたびに呼ばれる
@@ -295,13 +317,13 @@ stopBtn.onclick=()=>{if(curTrack){try{curTrack.onended=null;curTrack.stop();}cat
 const camPref=v=>{try{localStorage.setItem('dropReader.cam',v?'1':'0');}catch(e){}};
 document.getElementById('share').onclick=async()=>{
   try{const st=await navigator.mediaDevices.getDisplayMedia({video:capOpts(),audio:false});
-    camPref(false);await useStream(st,'● 共有中（読み取りOK）');
+    camPref(false);srcKind='share';bars=null;await useStream(st,'● 共有中（読み取りOK）');
   }catch(e){setStatus('共有できませんでした: '+e.message,'off');}
 };
 // OBSの仮想カメラから読む。カメラの許可は一度出せば覚えられるので、次からは開いただけで始められる
 async function startCam(auto){
   const md=navigator.mediaDevices;
-  const want=id=>({video:Object.assign({width:{ideal:1280},height:{ideal:720},frameRate:{ideal:Math.max(RATE,10),max:60}},id?{deviceId:{exact:id}}:{}),audio:false});
+  const want=id=>({video:Object.assign({resizeMode:'none',frameRate:{ideal:Math.max(RATE,10),max:60}},id?{deviceId:{exact:id}}:{}),audio:false});
   const findObs=async()=>(await md.enumerateDevices()).find(d=>d.kind==='videoinput'&&/OBS/i.test(d.label));
   try{
     let dev=await findObs(),first=null;
@@ -311,14 +333,14 @@ async function startCam(auto){
     if(!dev){ if(first)first.getTracks().forEach(t=>t.stop()); const all=(await md.enumerateDevices()).filter(d=>d.kind==='videoinput').map(d=>d.label||'(名前なし)').join(' / '); setStatus('OBSの仮想カメラが見つかりません（見つかったカメラ: '+all+'）','off'); return; }
     let st=first;
     if(!st||st.getVideoTracks()[0].getSettings().deviceId!==dev.deviceId){ if(first)first.getTracks().forEach(t=>t.stop()); st=await md.getUserMedia(want(dev.deviceId)); }
-    camPref(true);await useStream(st,'● OBSから読み取り中');
+    camPref(true);srcKind='cam';bars=null;await useStream(st,'● OBSから読み取り中');
   }catch(e){ if(!auto)setStatus('OBSの仮想カメラを使えませんでした: '+(e.name||'')+' '+e.message,'off'); }
 }
 document.getElementById('cam').onclick=()=>startCam(false);
 // 前回OBSの仮想カメラを使っていて、カメラの許可が出ていれば、開いたときに自動で始める
 (async()=>{try{if(localStorage.getItem('dropReader.cam')!=='1')return;const p=await navigator.permissions.query({name:'camera'});if(p.state==='granted')startCam(true);}catch(e){}})();
 document.getElementById('file').onchange=async e=>{
-  const f=e.target.files[0];if(!f)return;mode='video';if(curTrack){try{curTrack.onended=null;curTrack.stop();}catch(_){}curTrack=null;}stopBtn.hidden=true;vid.srcObject=null;vid.src=URL.createObjectURL(f);
+  const f=e.target.files[0];if(!f)return;mode='video';srcKind='share';if(curTrack){try{curTrack.onended=null;curTrack.stop();}catch(_){}curTrack=null;}stopBtn.hidden=true;vid.srcObject=null;vid.src=URL.createObjectURL(f);
   await vid.play();setStatus('● 動画で試し中: '+f.name,'on');start();
 };
 document.getElementById('clear').onclick=()=>{document.getElementById('hist').innerHTML='';battle=0;};
