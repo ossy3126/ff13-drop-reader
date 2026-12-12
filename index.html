@@ -31,6 +31,7 @@ h2{margin:0 0 10px;font-size:16px;color:#aaa;font-weight:normal}
 <header>
 <button id="share">ゲーム画面を共有</button>
 <button id="cam" title="OBSの仮想カメラの映像から読み取ります。Chromeの「共有中」の帯が出ず、次に開いたときは自動で始まります">OBSの仮想カメラから読む</button>
+<button id="calibBtn" hidden title="OBSの仮想カメラで読めないとき、ゲームを戦闘結果（ITEMS）の画面にして押すと、ゲーム画面の大きさを自動で合わせます。1回やれば覚えます">位置を合わせる</button>
 <button id="stop" hidden style="background:#8a3a3a">読み取りを止める</button>
 <label class="btn">動画ファイルで試す<input type="file" id="file" accept="video/*"></label>
 <button id="clear">履歴を消す</button>
@@ -223,12 +224,93 @@ function findBars(src,sw,sh){
   if(!bars||bars.sw!==sw||bars.sh!==sh)bars={sw,sh,l,r,t,b};
   else{bars.l=Math.min(bars.l,l);bars.r=Math.min(bars.r,r);bars.t=Math.min(bars.t,t);bars.b=Math.min(bars.b,b);}
 }
+// 映像の中の「ゲーム画面の範囲」(左上x,y と 幅,高さ。映像の外にはみ出していてもよい)を、読み取り用の960x540に描く
+function drawGame(ctx,src,sw,sh,gx,gy,gw,gh,dw,dh){
+  ctx.fillStyle='#000';ctx.fillRect(0,0,dw,dh);
+  const x0=Math.max(0,gx),y0=Math.max(0,gy),x1=Math.min(sw,gx+gw),y1=Math.min(sh,gy+gh);
+  if(x1<=x0||y1<=y0)return;
+  ctx.drawImage(src,x0,y0,x1-x0,y1-y0,(x0-gx)*dw/gw,(y0-gy)*dh/gh,(x1-x0)*dw/gw,(y1-y0)*dh/gh);
+}
+// ---- OBSの仮想カメラ用の位置合わせ ----
+// OBSは、ゲームの映像を拡大も縮小もせず左上に置いて出すことがある。ゲームがOBSの画面より大きいと右と下が切れるので、
+// ゲーム本来の大きさが映像からは分からない。そこで、戦闘結果の「ITEMS」の見出しがぴったり合う大きさを探して覚える。
+let camGeom=null;
+try{camGeom=JSON.parse(localStorage.getItem('dropReader.camGeom')||'null');}catch(e){}
+let calib=null;
+const hc=document.createElement('canvas');hc.width=146;hc.height=73;const hctx=hc.getContext('2d',{willReadFrequently:true});hctx.imageSmoothingEnabled=true;hctx.imageSmoothingQuality='high';
+const hg=new Float32Array(146*73),ht=new Float32Array(146*73),hh=new Float32Array(146*73);
+// 見出しの周りだけを使う、軽い一致の計算(大きさの候補をたくさん試すため)
+function hdrScore(src,sw,sh,gw,gh,R){
+  const X0=HX-30,Y0=HY-28,CW=146,CH=73;
+  hctx.fillStyle='#000';hctx.fillRect(0,0,CW,CH);
+  const fx=gw/W,fy=gh/H,sx0=X0*fx,sy0=Y0*fy,sx1=Math.min(sw,(X0+CW)*fx),sy1=Math.min(sh,(Y0+CH)*fy);
+  if(sx1<=sx0||sy1<=sy0)return -1;
+  hctx.drawImage(src,sx0,sy0,sx1-sx0,sy1-sy0,0,0,(sx1-sx0)/fx,(sy1-sy0)/fy);
+  const im=hctx.getImageData(0,0,CW,CH).data;
+  for(let i=0,k=0;i<hg.length;i++,k+=4)hg[i]=0.299*im[k]+0.587*im[k+1]+0.114*im[k+2];
+  for(let y=0;y<CH;y++)for(let x=0;x<CW;x++){let a=0;for(let k=-KR;k<=KR;k++)a+=K[k+KR]*hg[y*CW+refl(x+k,CW)];ht[y*CW+x]=a;}
+  for(let y=0;y<CH;y++)for(let x=0;x<CW;x++){let a=0;for(let k=-KR;k<=KR;k++)a+=K[k+KR]*ht[refl(y+k,CH)*CW+x];hh[y*CW+x]=hg[y*CW+x]-a;}
+  const t=TP.H;let bestS=-1;
+  for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){
+    const ox=30+dx,oy=28+dy;let m=0;
+    for(let y=0;y<t.h;y++){const b=(oy+y)*CW+ox;for(let x=0;x<t.w;x++)m+=hh[b+x];}
+    m/=t.w*t.h;let c=0,q=0,i=0;
+    for(let y=0;y<t.h;y++){const b=(oy+y)*CW+ox;for(let x=0;x<t.w;x++){const v=hh[b+x]-m;c+=v*t.z[i++];q+=v*v;}}
+    const r=c/(Math.sqrt(q)*t.n+1e-6);if(r>bestS)bestS=r;}
+  return bestS;
+}
+// 細かい詰め用: 見出しと、アイテムが出ている各行の個数の数字が、ずれなしでどれだけ合うか
+function fullScore(src,sw,sh,gw,gh){
+  drawGame(wctx,src,sw,sh,0,0,gw,gh,W,H);computeHP();
+  const h=ncc('H',HX,HY,1);let d=0;
+  for(const y of ROWS){if(digE(y)<T_E)continue;let b=0;for(const k of ['1','2','3']){const v=ncc(k,DIGX,y,1);if(v>b)b=v;}d+=b;}
+  return {s:h+d,h:h,d:d};
+}
+function startCalib(){
+  if(srcKind!=='cam'||!curTrack){setStatus('先に「OBSの仮想カメラから読む」を押してください','off');return;}
+  if(bars&&bars.l+bars.r+bars.t+bars.b>4){setStatus('● OBSから読み取り中（位置合わせは不要です。黒い余白から自動で合わせています）','on');return;}
+  calib={stage:'coarse',i:0,list:null,best:{s:-1},t0:performance.now()};
+  setStatus('位置合わせ中…（ゲームは戦闘結果の画面のままにしてください）','on');
+}
+function stepCalib(src,sw,sh){
+  const t0=performance.now();
+  if(!calib.list){
+    calib.list=[];const b=calib.best,a0=b.gw?b.gw/b.gh:0;
+    if(calib.stage==='coarse'){for(let gw=sw*0.98;gw<=sw*2.7;gw*=1.012)for(let a=1.58;a<=1.82;a+=0.02)calib.list.push([gw,gw/a]);}
+    else if(calib.stage==='mid'){for(let f=-0.015;f<=0.01501;f+=0.0015)for(let da=-0.07;da<=0.0701;da+=0.007)calib.list.push([b.gw*(1+f),b.gw*(1+f)/(a0+da)]);}
+    else{for(let f=-0.006;f<=0.00601;f+=0.0015)for(let da=-0.03;da<=0.0301;da+=0.003)calib.list.push([b.gw*(1+f),b.gw*(1+f)/(a0+da)]);}
+    calib.best={s:-1};
+  }
+  while(calib.i<calib.list.length&&performance.now()-t0<45){
+    const [gw,gh]=calib.list[calib.i++];
+    if(calib.stage==='fine'){const r=fullScore(src,sw,sh,gw,gh);if(r.s>calib.best.s)calib.best={s:r.s,h:r.h,d:r.d,gw,gh};}
+    else{const sc=hdrScore(src,sw,sh,gw,gh,calib.stage==='coarse'?6:2);if(sc>calib.best.s)calib.best={s:sc,gw,gh};}
+  }
+  if(calib.i<calib.list.length)return;
+  if(calib.stage!=='fine'){
+    if(calib.best.s<0.38){calib=null;sctx.fillStyle='#000';sctx.fillRect(0,0,snap.width,snap.height);const k=Math.min(snap.width/sw,snap.height/sh);sctx.drawImage(src,0,0,sw,sh,(snap.width-sw*k)/2,(snap.height-sh*k)/2,sw*k,sh*k);
+      setStatus('位置合わせできませんでした（戦闘結果のITEMSが映っている時に押してください。右の画像がOBSから来ている映像です）','off');return;}
+    calib.stage=calib.stage==='coarse'?'mid':'fine';calib.i=0;calib.list=null;return;
+  }
+  const b=calib.best;calib=null;window.__calibLast=b;
+  // 見出しだけだと偶然合うことがあるので、個数の数字も合っていることを確かめる(アイテムが1つも出ていない結果画面では、見出しがはっきり合ったときだけ採用)
+  if(!((b.h>=0.4&&b.d>=0.8)||b.h>=0.55)){setStatus('位置合わせできませんでした（アイテムが1つ以上出ている戦闘結果の画面で、もう一度押してください）','off');return;}
+  camGeom={sw:sw,sh:sh,gw:Math.round(b.gw),gh:Math.round(b.gh)};
+  try{localStorage.setItem('dropReader.camGeom',JSON.stringify(camGeom));}catch(e){}
+  setStatus('● OBSから読み取り中（位置合わせ済み）','on');
+}
 function processFrame(src,sw,sh){
-    let cx=0,cy=0,cw=sw,ch=sh;
-    if(srcKind==='cam'){findBars(src,sw,sh);cx=bars.l;cy=bars.t;cw=sw-bars.l-bars.r;ch=sh-bars.t-bars.b;}
-    wctx.drawImage(src,cx,cy,cw,ch,0,0,W,H);computeHP();
+    let cx=0,cy=0,cw=sw,ch=sh,geo='';
+    if(srcKind==='cam'){
+      if(calib){stepCalib(src,sw,sh);if(calib)return;}
+      findBars(src,sw,sh);
+      if(bars.l+bars.r+bars.t+bars.b>4){cx=bars.l;cy=bars.t;cw=sw-bars.l-bars.r;ch=sh-bars.t-bars.b;geo='、黒い余白 左'+bars.l+' 右'+bars.r+' 上'+bars.t+' 下'+bars.b;}  // ゲームが映像より小さい: 余白の内側がゲーム
+      else if(camGeom&&camGeom.sw===sw&&camGeom.sh===sh){cw=camGeom.gw;ch=camGeom.gh;geo='、ゲームの大きさ '+cw+'×'+ch+'（位置合わせ済み）';}  // ゲームが映像より大きい: 位置合わせで覚えた大きさ
+      else geo='、位置合わせなし';
+    }
+    drawGame(wctx,src,sw,sh,cx,cy,cw,ch,W,H);computeHP();
     const h=ncc('H',HX,HY,6);
-    document.getElementById('meter').textContent='ITEMS検出の強さ: '+h.toFixed(2)+(srcKind==='cam'?'　／映像 '+sw+'×'+sh+'、黒い帯 左'+bars.l+' 右'+bars.r+' 上'+bars.t+' 下'+bars.b:'');
+    document.getElementById('meter').textContent='ITEMS検出の強さ: '+h.toFixed(2)+(srcKind==='cam'?'　／映像 '+sw+'×'+sh+geo:'');
     if(h>=T_H){
       if(!inEv){inEv=true;best=[null,null,null,null];bestH=-1;bestScore=-1;cnt4=[0,0,0,0];}
       miss=0;const rd=readRows();
@@ -303,17 +385,18 @@ function setStatus(t,c){const e=document.getElementById('status');e.textContent=
 function beep(){try{const ac=new AudioContext();[0,0.35,0.7].forEach(t=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=0.3;o.connect(g);g.connect(ac.destination);o.start(ac.currentTime+t);o.stop(ac.currentTime+t+0.2);});}catch(e){}}
 function start(){if(started)return;started=true;if(vid.requestVideoFrameCallback)vid.requestVideoFrameCallback(frame);else requestAnimationFrame(frame);}
 const stopBtn=document.getElementById('stop');
+const calibBtn=document.getElementById('calibBtn');calibBtn.onclick=startCalib;
 // 取り込んだ映像(画面共有でもOBSの仮想カメラでも同じ)を読み取りにつなぐ
 async function useStream(st,label){
   if(curTrack){try{curTrack.onended=null;curTrack.stop();}catch(_){}}
   const tr=st.getVideoTracks()[0];curTrack=tr;
   if('MediaStreamTrackProcessor' in window){mode='track';vid.pause();vid.srcObject=null;pump(tr);}
   else{mode='video';vid.srcObject=st;await vid.play();start();}  // 古いブラウザ向け(このページが見えている間だけ読める)
-  setStatus(label,'on');stopBtn.hidden=false;
-  tr.onended=()=>{if(curTrack===tr){curTrack=null;setStatus('共有していません','');stopBtn.hidden=true;}};
+  setStatus(label,'on');stopBtn.hidden=false;calibBtn.hidden=srcKind!=='cam';
+  tr.onended=()=>{if(curTrack===tr){curTrack=null;setStatus('共有していません','');stopBtn.hidden=true;calibBtn.hidden=true;calib=null;}};
 }
 // Chromeの「共有中」の帯を隠しても止められるよう、このページにも止めるボタンを置く
-stopBtn.onclick=()=>{if(curTrack){try{curTrack.onended=null;curTrack.stop();}catch(_){}curTrack=null;}setStatus('共有していません','');stopBtn.hidden=true;};
+stopBtn.onclick=()=>{if(curTrack){try{curTrack.onended=null;curTrack.stop();}catch(_){}curTrack=null;}setStatus('共有していません','');stopBtn.hidden=true;calibBtn.hidden=true;calib=null;};
 const camPref=v=>{try{localStorage.setItem('dropReader.cam',v?'1':'0');}catch(e){}};
 document.getElementById('share').onclick=async()=>{
   try{const st=await navigator.mediaDevices.getDisplayMedia({video:capOpts(),audio:false});
@@ -340,7 +423,7 @@ document.getElementById('cam').onclick=()=>startCam(false);
 // 前回OBSの仮想カメラを使っていて、カメラの許可が出ていれば、開いたときに自動で始める
 (async()=>{try{if(localStorage.getItem('dropReader.cam')!=='1')return;const p=await navigator.permissions.query({name:'camera'});if(p.state==='granted')startCam(true);}catch(e){}})();
 document.getElementById('file').onchange=async e=>{
-  const f=e.target.files[0];if(!f)return;mode='video';srcKind='share';if(curTrack){try{curTrack.onended=null;curTrack.stop();}catch(_){}curTrack=null;}stopBtn.hidden=true;vid.srcObject=null;vid.src=URL.createObjectURL(f);
+  const f=e.target.files[0];if(!f)return;mode='video';srcKind='share';if(curTrack){try{curTrack.onended=null;curTrack.stop();}catch(_){}curTrack=null;}stopBtn.hidden=true;calibBtn.hidden=true;calib=null;vid.srcObject=null;vid.src=URL.createObjectURL(f);
   await vid.play();setStatus('● 動画で試し中: '+f.name,'on');start();
 };
 document.getElementById('clear').onclick=()=>{document.getElementById('hist').innerHTML='';battle=0;};
