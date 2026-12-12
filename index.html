@@ -31,7 +31,6 @@ h2{margin:0 0 10px;font-size:16px;color:#aaa;font-weight:normal}
 <header>
 <button id="share">ゲーム画面を共有</button>
 <button id="cam" title="OBSの仮想カメラの映像から読み取ります。Chromeの「共有中」の帯が出ず、次に開いたときは自動で始まります">OBSの仮想カメラから読む</button>
-<button id="calibBtn" hidden title="OBSの仮想カメラで読めないとき、ゲームを戦闘結果（ITEMS）の画面にして押すと、ゲーム画面の大きさを自動で合わせます。1回やれば覚えます">位置を合わせる</button>
 <button id="stop" hidden style="background:#8a3a3a">読み取りを止める</button>
 <label class="btn">動画ファイルで試す<input type="file" id="file" accept="video/*"></label>
 <button id="clear">履歴を消す</button>
@@ -391,7 +390,7 @@ function setStatus(t,c){const e=document.getElementById('status');e.textContent=
 function beep(){try{const ac=new AudioContext();[0,0.35,0.7].forEach(t=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=0.3;o.connect(g);g.connect(ac.destination);o.start(ac.currentTime+t);o.stop(ac.currentTime+t+0.2);});}catch(e){}}
 function start(){if(started)return;started=true;if(vid.requestVideoFrameCallback)vid.requestVideoFrameCallback(frame);else requestAnimationFrame(frame);}
 const stopBtn=document.getElementById('stop');
-const calibBtn=document.getElementById('calibBtn');calibBtn.onclick=startCalib;
+const calibBtn={hidden:true};  // 位置合わせは自動で行うので、ボタンは置かない
 // 取り込んだ映像(画面共有でもOBSの仮想カメラでも同じ)を読み取りにつなぐ
 async function useStream(st,label){
   if(curTrack){try{curTrack.onended=null;curTrack.stop();}catch(_){}}
