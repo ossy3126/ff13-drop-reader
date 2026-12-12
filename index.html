@@ -214,12 +214,12 @@ function findBars(src,sw,sh){
   barC.width=sw;barC.height=N;barX.imageSmoothingEnabled=false;barX.drawImage(src,0,0,sw,sh,0,0,sw,N);
   let d=barX.getImageData(0,0,sw,N).data;
   const colDark=x=>{for(let y=0;y<N;y++){const i=(y*sw+x)*4;if(d[i]>TH||d[i+1]>TH||d[i+2]>TH)return false;}return true;};
-  const maxX=Math.floor(sw*0.2);while(l<maxX&&colDark(l))l++;while(r<maxX&&colDark(sw-1-r))r++;
+  const maxX=Math.floor(sw*0.85);while(l<maxX&&colDark(l))l++;while(r<maxX-l&&colDark(sw-1-r))r++;
   // 縦方向: 48列を抜き出して、同じように数える
   barC.width=N;barC.height=sh;barX.imageSmoothingEnabled=false;barX.drawImage(src,0,0,sw,sh,0,0,N,sh);
   d=barX.getImageData(0,0,N,sh).data;
   const rowDark=y=>{for(let x=0;x<N;x++){const i=(y*N+x)*4;if(d[i]>TH||d[i+1]>TH||d[i+2]>TH)return false;}return true;};
-  const maxY=Math.floor(sh*0.2);while(t<maxY&&rowDark(t))t++;while(b<maxY&&rowDark(sh-1-b))b++;
+  const maxY=Math.floor(sh*0.85);while(t<maxY&&rowDark(t))t++;while(b<maxY-t&&rowDark(sh-1-b))b++;
   if(!bars||bars.sw!==sw||bars.sh!==sh)bars={sw,sh,l,r,t,b};
   else{bars.l=Math.min(bars.l,l);bars.r=Math.min(bars.r,r);bars.t=Math.min(bars.t,t);bars.b=Math.min(bars.b,b);}
 }
