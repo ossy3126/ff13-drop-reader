@@ -31,6 +31,7 @@ h2{margin:0 0 10px;font-size:16px;color:#aaa;font-weight:normal}
 <header>
 <button id="share">ゲーム画面を共有</button>
 <button id="cam" title="OBSの仮想カメラの映像から読み取ります。Chromeの「共有中」の帯が出ず、次に開いたときは自動で始まります">OBSの仮想カメラから読む</button>
+<button id="saveFrame" hidden title="OBSから来ている映像を、そのまま画像ファイルとして保存します。読み取りがおかしいときの確認用です">OBSの映像を保存</button>
 <button id="stop" hidden style="background:#8a3a3a">読み取りを止める</button>
 <label class="btn">動画ファイルで試す<input type="file" id="file" accept="video/*"></label>
 <button id="clear">履歴を消す</button>
@@ -311,6 +312,7 @@ function stepCalib(src,sw,sh){
 function processFrame(src,sw,sh){
     let cx=0,cy=0,cw=sw,ch=sh,geo='';
     if(srcKind==='cam'){
+      if(saveNext){saveNext=false;try{const c=document.createElement('canvas');c.width=sw;c.height=sh;c.getContext('2d').drawImage(src,0,0,sw,sh);c.toBlob(b=>{const u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='obs-frame-'+sw+'x'+sh+'.png';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);},'image/png');}catch(e){}}
       if(calib){stepCalib(src,sw,sh);if(calib)return;}
       findBars(src,sw,sh);
       if(bars.l+bars.r+bars.t+bars.b>4){cx=bars.l;cy=bars.t;cw=sw-bars.l-bars.r;ch=sh-bars.t-bars.b;geo='、黒い余白 左'+bars.l+' 右'+bars.r+' 上'+bars.t+' 下'+bars.b;}  // ゲームが映像より小さい: 余白の内側がゲーム
@@ -399,6 +401,7 @@ function setStatus(t,c){const e=document.getElementById('status');e.textContent=
 function beep(){try{const ac=new AudioContext();[0,0.35,0.7].forEach(t=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=0.3;o.connect(g);g.connect(ac.destination);o.start(ac.currentTime+t);o.stop(ac.currentTime+t+0.2);});}catch(e){}}
 function start(){if(started)return;started=true;if(vid.requestVideoFrameCallback)vid.requestVideoFrameCallback(frame);else requestAnimationFrame(frame);}
 const stopBtn=document.getElementById('stop');
+let saveNext=false;const saveBtn=document.getElementById('saveFrame');saveBtn.onclick=()=>{saveNext=true;};
 const calibBtn={hidden:true};  // 位置合わせは自動で行うので、ボタンは置かない
 // 取り込んだ映像(画面共有でもOBSの仮想カメラでも同じ)を読み取りにつなぐ
 async function useStream(st,label){
@@ -406,11 +409,11 @@ async function useStream(st,label){
   const tr=st.getVideoTracks()[0];curTrack=tr;
   if('MediaStreamTrackProcessor' in window){mode='track';vid.pause();vid.srcObject=null;pump(tr);}
   else{mode='video';vid.srcObject=st;await vid.play();start();}  // 古いブラウザ向け(このページが見えている間だけ読める)
-  setStatus(label,'on');stopBtn.hidden=false;calibBtn.hidden=srcKind!=='cam';
-  tr.onended=()=>{if(curTrack===tr){curTrack=null;setStatus('共有していません','');stopBtn.hidden=true;calibBtn.hidden=true;calib=null;}};
+  setStatus(label,'on');stopBtn.hidden=false;calibBtn.hidden=srcKind!=='cam';saveBtn.hidden=srcKind!=='cam';
+  tr.onended=()=>{if(curTrack===tr){curTrack=null;setStatus('共有していません','');stopBtn.hidden=true;calibBtn.hidden=true;saveBtn.hidden=true;calib=null;}};
 }
 // Chromeの「共有中」の帯を隠しても止められるよう、このページにも止めるボタンを置く
-stopBtn.onclick=()=>{if(curTrack){try{curTrack.onended=null;curTrack.stop();}catch(_){}curTrack=null;}setStatus('共有していません','');stopBtn.hidden=true;calibBtn.hidden=true;calib=null;};
+stopBtn.onclick=()=>{if(curTrack){try{curTrack.onended=null;curTrack.stop();}catch(_){}curTrack=null;}setStatus('共有していません','');stopBtn.hidden=true;calibBtn.hidden=true;saveBtn.hidden=true;calib=null;};
 const camPref=v=>{try{localStorage.setItem('dropReader.cam',v?'1':'0');}catch(e){}};
 document.getElementById('share').onclick=async()=>{
   try{const st=await navigator.mediaDevices.getDisplayMedia({video:capOpts(),audio:false});
@@ -437,7 +440,7 @@ document.getElementById('cam').onclick=()=>startCam(false);
 // 前回OBSの仮想カメラを使っていて、カメラの許可が出ていれば、開いたときに自動で始める
 (async()=>{try{if(localStorage.getItem('dropReader.cam')!=='1')return;const p=await navigator.permissions.query({name:'camera'});if(p.state==='granted')startCam(true);}catch(e){}})();
 document.getElementById('file').onchange=async e=>{
-  const f=e.target.files[0];if(!f)return;mode='video';srcKind='share';if(curTrack){try{curTrack.onended=null;curTrack.stop();}catch(_){}curTrack=null;}stopBtn.hidden=true;calibBtn.hidden=true;calib=null;vid.srcObject=null;vid.src=URL.createObjectURL(f);
+  const f=e.target.files[0];if(!f)return;mode='video';srcKind='share';if(curTrack){try{curTrack.onended=null;curTrack.stop();}catch(_){}curTrack=null;}stopBtn.hidden=true;calibBtn.hidden=true;saveBtn.hidden=true;calib=null;vid.srcObject=null;vid.src=URL.createObjectURL(f);
   await vid.play();setStatus('● 動画で試し中: '+f.name,'on');start();
 };
 document.getElementById('clear').onclick=()=>{document.getElementById('hist').innerHTML='';battle=0;};
