@@ -213,11 +213,13 @@ try{const r=Number(localStorage.getItem('dropReader.rate'));if([5,10,20,60].incl
 rateSel.value=String(RATE);
 let lastRun=0,curTrack=null,started=false;
 // 取り込む側(画面共有)にも同じ頻度と、必要十分な大きさ(横1280まで)を指定する。ここを下げるとゲームへの負担が一番減る
+// OBSの仮想カメラから受け取るコマ数も、読み取りの頻度に合わせて少なくする(受け取る側の負担を減らすため)
+function camRate(){return {ideal:RATE,max:Math.max(RATE,15)};}
 function capOpts(){return {frameRate:{ideal:RATE,max:RATE},width:{max:1280},height:{max:720}};}
 rateSel.onchange=()=>{
   RATE=Number(rateSel.value);
   try{localStorage.setItem('dropReader.rate',String(RATE));}catch(e){}
-  if(curTrack&&curTrack.readyState==='live')curTrack.applyConstraints(capOpts()).catch(()=>{});
+  if(curTrack&&curTrack.readyState==='live')curTrack.applyConstraints(srcKind==='cam'?{frameRate:camRate()}:capOpts()).catch(()=>{});
 };
 // 終わりの判定と「4」の判定は、もとは1秒60回の映像を前提にしたコマ数なので、頻度に合わせて数え直す
 function endFrames(){return Math.max(2,Math.round(END_FRAMES*RATE/60)+1);}
@@ -433,7 +435,7 @@ document.getElementById('share').onclick=async()=>{
 // OBSの仮想カメラから読む。カメラの許可は一度出せば覚えられるので、次からは開いただけで始められる
 async function startCam(auto){
   const md=navigator.mediaDevices;
-  const want=id=>({video:Object.assign({resizeMode:'none',frameRate:{ideal:Math.max(RATE,10),max:60}},id?{deviceId:{exact:id}}:{}),audio:false});
+  const want=id=>({video:Object.assign({resizeMode:'none',frameRate:camRate()},id?{deviceId:{exact:id}}:{}),audio:false});
   const findObs=async()=>(await md.enumerateDevices()).find(d=>d.kind==='videoinput'&&/OBS/i.test(d.label));
   try{
     let dev=await findObs(),first=null;
