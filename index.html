@@ -305,12 +305,14 @@ async function startCam(auto){
   const findObs=async()=>(await md.enumerateDevices()).find(d=>d.kind==='videoinput'&&/OBS/i.test(d.label));
   try{
     let dev=await findObs(),first=null;
-    if(!dev){ if(auto)return; first=await md.getUserMedia(want(null)); dev=await findObs(); }  // 初回は許可を求める(許可の前はカメラの名前が読めない)
-    if(!dev){ if(first)first.getTracks().forEach(t=>t.stop()); setStatus('OBSの仮想カメラが見つかりません（OBSで「仮想カメラ開始」を押してください）','off'); return; }
+    // 初回は許可を求める(許可の前はカメラの名前が読めない)。このとき開く既定のカメラが、OBSなどほかのソフトで使用中だと
+    // 「Device in use」で失敗するが、許可さえ出ていれば名前は読めるので、失敗しても続けてOBSの仮想カメラを探す
+    if(!dev){ if(auto)return; try{first=await md.getUserMedia(want(null));}catch(e){if(e&&(e.name==='NotAllowedError'||e.name==='SecurityError'))throw e;} dev=await findObs(); }
+    if(!dev){ if(first)first.getTracks().forEach(t=>t.stop()); const all=(await md.enumerateDevices()).filter(d=>d.kind==='videoinput').map(d=>d.label||'(名前なし)').join(' / '); setStatus('OBSの仮想カメラが見つかりません（見つかったカメラ: '+all+'）','off'); return; }
     let st=first;
     if(!st||st.getVideoTracks()[0].getSettings().deviceId!==dev.deviceId){ if(first)first.getTracks().forEach(t=>t.stop()); st=await md.getUserMedia(want(dev.deviceId)); }
     camPref(true);await useStream(st,'● OBSから読み取り中');
-  }catch(e){ if(!auto)setStatus('OBSの仮想カメラを使えませんでした: '+e.message,'off'); }
+  }catch(e){ if(!auto)setStatus('OBSの仮想カメラを使えませんでした: '+(e.name||'')+' '+e.message,'off'); }
 }
 document.getElementById('cam').onclick=()=>startCam(false);
 // 前回OBSの仮想カメラを使っていて、カメラの許可が出ていれば、開いたときに自動で始める
