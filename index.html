@@ -42,6 +42,12 @@ details.panel summary{cursor:pointer;color:#d5dce1;font-size:15px}
 details.panel a{color:#9fe3f5}
 .note{font-size:14px;color:#d0d8dd;margin-top:8px;line-height:26px}
 #meter{font-size:12px;color:#aab4bb;margin-top:6px;font-style:normal;font-weight:normal;line-height:1.5}
+.nimg{height:44px;vertical-align:middle;border:1px solid #55626c}
+.himg{height:22px;vertical-align:middle;margin-right:6px;border:1px solid #55626c}
+.lrow{display:flex;align-items:center;gap:10px;margin-top:8px}
+.lrow img{height:30px;border:1px solid #55626c}
+.lrow .ltag{color:#aab4bb;font-size:13px;min-width:4.5em}
+.lrow input{font:inherit;font-size:15px;background:#12181d;color:#eef1f3;border:1px solid #55626c;border-radius:2px;padding:5px 8px;width:14em}
 [hidden]{display:none !important}
 .fed{color:#9fe3f5;font-size:.85em}
 #track{width:100%;height:340px;border:0;background:#222c35;display:block}
@@ -73,6 +79,10 @@ details.panel a{color:#9fe3f5}
 <div class="panel"><h2>読み取った瞬間の画面</h2><canvas id="snap" width="640" height="226"></canvas>
 <div class="note">数字が読めない時（？）は、この画像で確かめてください。</div></div>
 <div class="panel" style="grid-column:1/3"><h2>履歴（新しい順）<button id="clear" class="sub" style="float:right;margin-top:-4px">履歴を消す</button></h2><div id="hist"></div></div>
+<details class="panel" id="learnPanel" style="grid-column:1/3" hidden><summary>自分で足した見本（<span id="learnN">0</span>）</summary>
+<div id="learnList"></div>
+<div style="margin-top:10px"><button id="learnExport" class="sub">足した見本を書き出す</button></div>
+<div class="note">・登録のない名前が出ると、その名前の部分を自動で見本として取ります。名前を入れると、次からその名前で読めて、ドロップにも入ります。<br>・この見本は、このブラウザの中だけに残ります。「足した見本を書き出す」でファイルにできます。</div></details>
 <div class="panel" id="trackPanel" style="grid-column:1/3" hidden><h2>ドロップ（枠の並びと合計ギル）<span id="trackMsg"></span></h2><iframe id="track" title="ドロップ"></iframe></div>
 <details class="panel" style="grid-column:1/3"><summary>使い方と注意（押すと開きます）</summary><div class="note"><b>「ゲーム画面を共有」で読むとき</b><br>
 ・ゲームのウィンドウ（または、ゲームを全画面で映している画面）を選んでください。<br>
@@ -98,6 +108,19 @@ const T_H=0.45, T_N=0.65, T_D=0.8, END_FRAMES=8, T_E=15, N4=3;
 // prepare templates (mean-subtracted)
 const TP={};
 for(const k in TPL){const t=TPL[k];let m=0;for(const v of t.d)m+=v;m/=t.d.length;const z=new Float32Array(t.d.length);let s=0;for(let i=0;i<z.length;i++){z[i]=t.d[i]-m;s+=z[i]*z[i];}TP[k]={w:t.w,h:t.h,z:z,n:Math.sqrt(s)};}
+// ---- 自分で足した見本 ----
+// 「？」になった名前の部分を、はっきり写った数コマの平均から見本にして、このブラウザの中に覚える。
+// 名前はあとで付ける。名前が付くまでは「未登録N」として、切り出した画像を見せる。
+const LKEY='dropReader.learned',LMAX=60;
+let learned=[];try{learned=JSON.parse(localStorage.getItem(LKEY)||'[]');if(!Array.isArray(learned))learned=[];}catch(e){learned=[];}
+const LN={};
+function lkey(id){return '\u0001'+id;}
+function addTP(key,d,w,h){let m=0;for(const v of d)m+=v;m/=d.length;const z=new Float32Array(d.length);let q=0;for(let i=0;i<z.length;i++){z[i]=d[i]-m;q+=z[i]*z[i];}TP[key]={w:w,h:h,z:z,n:Math.sqrt(q)};}
+function regLearned(L){const k=lkey(L.id);addTP(k,L.d,120,18);if(NAMES.indexOf(k)<0)NAMES.push(k);LN[k]=L;}
+learned=learned.filter(L=>L&&Array.isArray(L.d)&&L.d.length===120*18);learned.forEach(regLearned);
+function saveLearned(){try{localStorage.setItem(LKEY,JSON.stringify(learned));}catch(e){}}
+function dispName(n){const L=LN[n];return L&&L.name?L.name:n;}  // 同じ名前の見本が2つあっても、別の名前とは数えない
+function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 // gaussian kernel sigma 3, ksize 25 (same as OpenCV)
 const KR=12,K=new Float32Array(2*KR+1);{let s=0;for(let i=-KR;i<=KR;i++){K[i+KR]=Math.exp(-i*i/18);s+=K[i+KR];}for(let i=0;i<K.length;i++)K[i]/=s;}
 const work=document.getElementById('work'),wctx=work.getContext('2d',{willReadFrequently:true});
@@ -134,7 +157,7 @@ function readRows(){
     // 背景の光で「1」の一致が少し下がっただけのときに「4」と読み違えないよう、左半分が空いていれば「1」と確定する
     if(bd==='1'&&ds>=0.5&&ds<T_D&&leftE(y)<20)ds=T_D;
     let bn=null,ns=-1,ns2=-1;
-    if(ds>=0.3||e>=T_E){for(const n of NAMES){const s=ncc(n,NAMEX,y,3,23);if(s>ns){ns2=ns;ns=s;bn=n;}else if(s>ns2)ns2=s;}}  // 名前は横にスライドして出てくるので横に広く探す
+    if(ds>=0.3||e>=T_E){for(const n of NAMES){const s=ncc(n,NAMEX,y,3,23);if(s>ns){if(bn===null||dispName(n)!==dispName(bn))ns2=ns;ns=s;bn=n;}else if(s>ns2&&dispName(n)!==dispName(bn))ns2=s;}}  // 名前は横にスライドして出てくるので横に広く探す
     // ポーションだけは5個・6個もあるので、その数字も確かめる(ほかのアイテムでは3との読み違いを避けるため使わない)
     if(bn==='ポーション'&&ns>=T_N){for(const d of ['5','6']){const sc=ncc(d,DIGX,y,3);if(sc>ds){ds=sc;bd=d;}}}
     // 怪魔の翼は7章で8個まとめて落ちるので、8も確かめる(8の見本は2や6にも似るので、ほかの名前では使わない)
@@ -150,11 +173,57 @@ function curItems(){
   const items=[];
   for(const r of best){if(!r)continue;
     const k=best.indexOf(r);
-    if(r.ns>=T_N&&r.ns-r.ns2>=0.08)items.push({name:r.n,cnt:r.ds>=T_D?r.d:(cnt4[k]>=need4()?'4':'？')});
-    else if(r.ds>=T_D)items.push({name:'？（見本のない名前）',cnt:r.d});}
+    if(r.ns>=T_N&&r.ns-r.ns2>=0.08){const L=LN[r.n];items.push({name:L?(L.name||'？未登録'+L.id):r.n,L:L&&!L.name?L:null,cnt:r.ds>=T_D?r.d:(cnt4[k]>=need4()?'4':'？')});}
+    else if(r.ds>=T_D)items.push({name:'？（見本のない名前）',cnt:r.d,row:k});}
   return items;
 }
 let curLine=null;
+// 結果画面が出ている間、読めない名前の行を見張る。見出しと個数がはっきり出ていて、
+// 名前の部分が3コマ続けて同じ形のときだけ、その平均を見本の候補にする(出始めや消えかけは使わない)。
+let cand=[null,null,null,null];
+const PW=120,PH=18,PX=NAMEX+4;
+function patchAt(k){const y=ROWS[k],p=new Float32Array(PW*PH);let i=0;for(let yy=0;yy<PH;yy++){const b=(y+yy-RY)*RW+PX-RX;for(let xx=0;xx<PW;xx++)p[i++]=hp[b+xx];}return p;}
+function pstat(a){let m=0;for(const v of a)m+=v;m/=a.length;let q=0;for(const v of a)q+=(v-m)*(v-m);return {m:m,n:Math.sqrt(q),rms:Math.sqrt(q/a.length)};}
+function pncc(a,b){const A=pstat(a),B=pstat(b);let c=0;for(let i=0;i<a.length;i++)c+=(a[i]-A.m)*(b[i]-B.m);return c/(A.n*B.n+1e-6);}
+const nameC=document.createElement('canvas');nameC.width=340;nameC.height=44;const nameX=nameC.getContext('2d');
+function watchUnknown(rd,h,src,cx,cy,cw,ch){
+  if(h<0.6)return;
+  for(let k=0;k<ROWS.length;k++){const r=rd[k],c=cand[k]||(cand[k]={prev:null,sum:null,n:0,best:null,bestN:0,img:''});
+    const unknown=r&&r.ds>=T_D&&!(r.ns>=T_N&&r.ns-r.ns2>=0.08);
+    if(!unknown){c.prev=null;c.n=0;continue;}
+    const p=patchAt(k);if(pstat(p).rms<6){c.prev=null;c.n=0;continue;}
+    if(c.prev&&pncc(p,c.prev)>=0.95){c.n++;for(let i=0;i<p.length;i++)c.sum[i]+=p[i];}else{c.n=1;c.sum=Float32Array.from(p);}
+    c.prev=p;
+    if(c.n>=3&&c.n>c.bestN){c.bestN=c.n;c.best=Array.from(c.sum,v=>Math.round(v/c.n*10)/10);
+      try{nameX.drawImage(src,cx+cw*(NAMEX-4)/W,cy+ch*(ROWS[k]-2)/H,cw*170/W,ch*22/H,0,0,340,44);c.img=nameC.toDataURL('image/jpeg',0.85);}catch(e){c.img='';}}
+  }
+}
+function learnUnknown(items){
+  let made=0;
+  for(const it of items){if(it.row===undefined)continue;const c=cand[it.row];if(!c||!c.best||learned.length>=LMAX)continue;
+    const id=learned.reduce((a,L)=>Math.max(a,L.id),0)+1,L={id:id,name:'',d:c.best,png:c.img};
+    learned.push(L);regLearned(L);it.name='？未登録'+id;it.L=L;made++;}
+  if(made){saveLearned();renderLearn(true);}
+  return made;
+}
+function renderLearn(open){
+  const pn=document.getElementById('learnPanel'),ls=document.getElementById('learnList');
+  pn.hidden=!learned.length;document.getElementById('learnN').textContent=learned.length;if(open)pn.open=true;
+  ls.textContent='';
+  for(const L of learned){const row=document.createElement('div');row.className='lrow';
+    if(L.png){const im=document.createElement('img');im.src=L.png;im.alt='';row.appendChild(im);}
+    const tag=document.createElement('span');tag.textContent='未登録'+L.id;tag.className='ltag';row.appendChild(tag);
+    const inp=document.createElement('input');inp.type='text';inp.value=L.name||'';inp.placeholder='名前を入れる';inp.maxLength=30;
+    inp.onchange=()=>{L.name=inp.value.trim();saveLearned();};row.appendChild(inp);
+    const del=document.createElement('button');del.className='sub';del.textContent='消す';
+    del.onclick=()=>{const k=lkey(L.id);learned=learned.filter(x=>x!==L);const i=NAMES.indexOf(k);if(i>=0)NAMES.splice(i,1);delete TP[k];delete LN[k];saveLearned();renderLearn();};row.appendChild(del);
+    ls.appendChild(row);}
+}
+document.getElementById('learnExport').onclick=()=>{
+  const b=new Blob([JSON.stringify({v:1,items:learned.map(L=>({name:L.name||'',d:L.d,png:L.png||''}))})],{type:'application/json'});
+  const u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='drop-reader-mihon.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);
+};
+renderLearn();
 // 読み取った結果を、ハブの「ドロップ」ツールへ送る(ハブの中で開いているときだけ)。見本のない名前は送らない。個数が読めなかったものは1個として入れる
 const inHub=false;  // ハブの中でも外でも、このページの下に並べたドロップツールへ入れる
 const feedBox=document.getElementById('feedBox'),feedChk=document.getElementById('feed');
@@ -212,20 +281,29 @@ addEventListener('message',e=>{
 // 結果画面に何か出ていたのに1行も読めなかったときは、黙って「ドロップなし」にせず、はっきり知らせる
 let evE=0;
 function finalize(){
-  battle++;const items=curItems();show(items,true);curLine=null;
+  battle++;const items=curItems();const made=learnUnknown(items);show(items,true,made);curLine=null;
   if(!items.length&&evE>=18){
     setStatus('読めない結果画面がありました（アイテムが出ていたのに読めていません。右の画像を確認してください）','off');
     notifyUser('ドロップ読み取り','読めない結果画面がありました。ドロップの画面を確認してください');
   }else if(curTrack){setStatus(srcKind==='cam'?'● OBSから読み取り中':'● 共有中（読み取りOK）','on');}
 }
-function show(items,done){
+function itemLabel(i){return i.L?'未登録'+i.L.id:i.name;}
+function show(items,done,made){
   const res=document.getElementById('result');
   if(!items.length)res.innerHTML=done?'<span class="none">ドロップなし</span>':'<span class="none">読み取り中…</span>';
-  else res.innerHTML=items.map(i=>`<div class="row ${i.cnt==='？'||i.name.startsWith('？')?'unk':''}"><span>${i.name}</span><span class="n">${i.cnt}</span></div>`).join('');
+  else res.innerHTML=items.map(i=>`<div class="row ${i.cnt==='？'||i.name.startsWith('？')?'unk':''}"><span>${i.L&&i.L.png?'<img class="nimg" src="'+esc(i.L.png)+'" alt=""> ':''}${esc(itemLabel(i))}</span><span class="n">${esc(i.cnt)}</span></div>`).join('');
   if(!done)return;
   const t=new Date().toLocaleTimeString();
-  const line=items.length?items.map(i=>i.name+' '+i.cnt).join('、'):'ドロップなし';
-  const h=document.getElementById('hist');const d=document.createElement('div');d.textContent=`#${battle}（${t}）　${line}`;h.prepend(d);
+  const line=items.length?items.map(i=>itemLabel(i)+' '+i.cnt).join('、'):'ドロップなし';
+  const h=document.getElementById('hist');const d=document.createElement('div');
+  d.appendChild(document.createTextNode(`#${battle}（${t}）　`));
+  if(!items.length)d.appendChild(document.createTextNode('ドロップなし'));
+  items.forEach((i,n)=>{
+    if(n)d.appendChild(document.createTextNode('、'));
+    if(i.L&&i.L.png){const im=document.createElement('img');im.className='himg';im.src=i.L.png;im.alt='';d.appendChild(im);}
+    d.appendChild(document.createTextNode(itemLabel(i)+' '+i.cnt));});
+  if(made){const m=document.createElement('span');m.className='fed';m.textContent='　→ 見本を取りました。下の「自分で足した見本」で名前を入れてください';d.appendChild(m);}
+  h.prepend(d);
   notifyUser('ドロップ #'+battle,line);
   feedDrops(items,d);
 }
@@ -397,8 +475,8 @@ function processFrame(src,sw,sh){
     const h=ncc('H',HX,HY,6);
     document.getElementById('meter').textContent='ITEMS検出の強さ: '+h.toFixed(2)+(srcKind==='cam'?'　／映像 '+sw+'×'+sh+geo:'');
     if(h>=T_H){
-      if(!inEv){inEv=true;best=[null,null,null,null];bestH=-1;bestScore=-1;cnt4=[0,0,0,0];evE=0;}
-      miss=0;const rd=readRows();
+      if(!inEv){inEv=true;best=[null,null,null,null];bestH=-1;bestScore=-1;cnt4=[0,0,0,0];evE=0;cand=[null,null,null,null];}
+      miss=0;const rd=readRows();watchUnknown(rd,h,src,cx,cy,cw,ch);
       rd.forEach((r,k)=>{if(!best[k]||r.ns+r.ds>best[k].ns+best[k].ds)best[k]=r;});
       show(curItems(),false);  // 読めた分からすぐ表示
       // 確かめ用の画像は、アイテムの行が一番よく読めた瞬間のものにする
