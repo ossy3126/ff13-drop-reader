@@ -4,6 +4,8 @@
 body{margin:0;background:#111;color:#eee;font-family:"UD Digi Kyokasho NK","UD Digi Kyokasho NK-R","UD デジタル 教科書体 NK-R","UD デジタル 教科書体 NK","Yu Gothic UI","Meiryo",sans-serif}
 header{padding:10px 16px;background:#1d2733;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 button,label.btn{background:#3a6ea5;color:#fff;border:0;border-radius:6px;padding:8px 14px;font-size:15px;cursor:pointer;font-family:inherit}
+button.sub,label.btn.sub{background:#2a3441;color:#cfd8e3;font-size:13px;padding:6px 10px}
+button.main{font-size:16px;font-weight:bold;padding:10px 18px}
 label.rate{font-size:13px;color:#bbb;display:flex;gap:6px;align-items:center}
 label.rate input{width:16px;height:16px;margin:0}
 label.rate select{font:inherit;background:#26303c;color:#eee;border:1px solid #445;border-radius:5px;padding:5px 6px}
@@ -12,14 +14,17 @@ label.btn input{display:none}
 #status.on{background:#1f7a3a;color:#fff}
 #status.off{background:#c62828;color:#fff;animation:blink 1s steps(2) infinite}
 @keyframes blink{50%{opacity:.35}}
-main{padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+main{padding:16px;display:grid;grid-template-columns:3fr 2fr;gap:16px}
 .panel{background:#1b1b1b;border-radius:8px;padding:14px}
 h2{margin:0 0 10px;font-size:16px;color:#aaa;font-weight:normal}
-#result{font-size:40px;line-height:1.35;font-weight:bold;min-height:120px}
+#result{font-size:40px;line-height:1.35;font-weight:bold;min-height:90px}
 #result .none{color:#888}
 #result .unk{color:#f88}
 #snap{width:100%;background:#000;border-radius:4px}
-#hist{font-size:16px;line-height:1.6;max-height:300px;overflow:auto}
+#hist{font-size:16px;line-height:1.6;max-height:170px;overflow:auto}
+#hist:empty::before{content:'まだありません';color:#666;font-size:14px}
+details.panel summary{cursor:pointer;color:#aaa;font-size:15px}
+details.panel a{color:#8ab4f8}
 #hist div{border-bottom:1px solid #333}
 .note{font-size:13px;color:#999;margin-top:8px;line-height:1.6}
 #meter{font-size:12px;color:#777;margin-top:6px}
@@ -29,12 +34,12 @@ h2{margin:0 0 10px;font-size:16px;color:#aaa;font-weight:normal}
 #trackMsg{margin-left:10px;font-size:13px;color:#f88}
 </style></head><body>
 <header>
-<button id="share">ゲーム画面を共有</button>
-<button id="cam" title="OBSの仮想カメラの映像から読み取ります。Chromeの「共有中」の帯が出ず、次に開いたときは自動で始まります">OBSの仮想カメラから読む</button>
-<button id="saveFrame" hidden title="OBSから来ている映像を、そのまま画像ファイルとして保存します。読み取りがおかしいときの確認用です">OBSの映像を保存</button>
+<button id="share" class="main">ゲーム画面を共有</button>
+<button id="cam" class="main" title="OBSの仮想カメラの映像から読み取ります。Chromeの「共有中」の帯が出ず、次に開いたときは自動で始まります">OBSの仮想カメラから読む</button>
+<button id="saveFrame" class="sub" hidden title="OBSから来ている映像を、そのまま画像ファイルとして保存します。読み取りがおかしいときの確認用です">OBSの映像を保存</button>
 <button id="stop" hidden style="background:#8a3a3a">読み取りを止める</button>
-<label class="btn">動画ファイルで試す<input type="file" id="file" accept="video/*"></label>
-<button id="clear">履歴を消す</button>
+<label class="btn sub">動画ファイルで試す<input type="file" id="file" accept="video/*"></label>
+<button id="clear" class="sub">履歴を消す</button>
 <label class="rate">読み取りの頻度
 <select id="rate">
 <option value="5">1秒に5回(最も軽い)</option>
@@ -52,9 +57,9 @@ h2{margin:0 0 10px;font-size:16px;color:#aaa;font-weight:normal}
 <div id="meter"></div></div>
 <div class="panel"><h2>読み取った瞬間の画面</h2><canvas id="snap" width="640" height="226"></canvas>
 <div class="note">数字が読めない時（？）は、この画像で確かめてください。</div></div>
+<div class="panel" style="grid-column:1/3"><h2>履歴（新しい順）</h2><div id="hist"></div></div>
 <div class="panel" id="trackPanel" style="grid-column:1/3" hidden><h2>ドロップ（枠の並びと合計ギル）<span id="trackMsg"></span></h2><iframe id="track" title="ドロップ"></iframe></div>
-<div class="panel" style="grid-column:1/3"><h2>履歴（新しい順）</h2><div id="hist"></div>
-<div class="note"><b>「ゲーム画面を共有」で読むとき</b><br>
+<details class="panel" style="grid-column:1/3"><summary>使い方と注意（押すと開きます）</summary><div class="note"><b>「ゲーム画面を共有」で読むとき</b><br>
 ・ゲームのウィンドウ（または、ゲームを全画面で映している画面）を選んでください。<br>
 ・Chromeが出す「共有中」の帯は、「非表示」を押すと消えます。共有は続きます。<br>
 <b>「OBSの仮想カメラから読む」で読むとき</b><br>
@@ -65,7 +70,7 @@ h2{margin:0 0 10px;font-size:16px;color:#aaa;font-weight:normal}
 ・読めないときは「OBSの映像を保存」を押すと、OBSから来ている映像を画像で保存できます。原因を調べるのに使えます。<br>
 <b>共通</b><br>
 
-・見本があるアイテム：クレジットチップ／プレミアムチップ／輝コバルト鉱／バリアスモーク／スニークスモーク／パワースモーク／呪われた牙／欠けた牙／高分子体／裂けた革／丈夫な革／落ちた涙／失望の涙／ポーション／医術の心得／B＆W野外用品店／フェニックスの尾／デジタル回路／野獣の爪／汚れた爪／シルバーバングル／アップインアームス／秘石シヴァ／パラフィンオイル／スパークプラグ／パッシブシーカー／極太の骨／折れた骨／カスタマイズキット／秘石オーディン／セラミック装甲／電解コンデンサ／ボムの欠片／ボムの灰／芳香の油／べとつく油／ターボジェット／超伝導体／怪魔の翼／巧守のタリスマン／閃ウラン鉱／プラウトス武具工房／なめらかな革／ジャイロセンサー／鉱脈堂本舗／圧電素子／秘石ブリュンヒルデ／流水の指輪／稲妻の指輪／彩りゼリー／にごったゼリー／鉄甲殻／蛇蝎の尾／割れた殻／抜けた尾／信心のタリスマン／魔神のタリスマン／精霊の指輪、個数1〜4（4は「1〜3のどれでもない数字」として判定）。ほかの名前は「？」と出るので、右の画像で確認してください。</div></div>
+・読める名前の一覧は<a href="https://github.com/ossy3126/ff13-drop-reader#読める名前" target="_blank" rel="noopener">こちら</a>にあります。ほかの名前は「？」と出るので、右上の画像で確かめてください。</div></details>
 </main>
 <video id="vid" muted playsinline style="display:none"></video>
 <canvas id="work" width="960" height="540" style="display:none"></canvas>
