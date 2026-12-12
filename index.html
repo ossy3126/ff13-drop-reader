@@ -164,7 +164,7 @@ function readRows(){
     if(bn==='怪魔の翼'&&ns>=T_N){const sc=ncc('8',DIGX,y,3);if(sc>ds){ds=sc;bd='8';}}
     // 名前は読めて、数字があるのに1〜3のどれでもない → 4（対象の戦闘は敵4体以下）
     if(ns>=0.8&&e>=T_E&&ds<T_D)cnt4[k]++;else if(ds>=T_D)cnt4[k]=0;
-    out.push({n:bn,ns:ns,ns2:ns2,d:bd,ds:ds});}
+    out.push({n:bn,ns:ns,ns2:ns2,d:bd,ds:ds,e:e});}
   return out;
 }
 let inEv=false,miss=0,best=[null,null,null,null],bestH=-1,bestScore=-1,battle=0;
@@ -174,7 +174,8 @@ function curItems(){
   for(const r of best){if(!r)continue;
     const k=best.indexOf(r);
     if(r.ns>=T_N&&r.ns-r.ns2>=0.08){const L=LN[r.n];items.push({name:L?(L.name||'？未登録'+L.id):r.n,L:L&&!L.name?L:null,cnt:r.ds>=T_D?r.d:(cnt4[k]>=need4()?'4':'？')});}
-    else if(r.ds>=T_D)items.push({name:'？（見本のない名前）',cnt:r.d,row:k});}
+    else if(r.ds>=T_D)items.push({name:'？（見本のない名前）',cnt:r.d,row:k});
+    else if(cand[k]&&cand[k].best)items.push({name:'？（見本のない名前）',cnt:'？',row:k});}  // 個数が読めなくても、名前の文字がはっきり出ていた行は出す
   return items;
 }
 let curLine=null;
@@ -189,9 +190,9 @@ const nameC=document.createElement('canvas');nameC.width=340;nameC.height=44;con
 function watchUnknown(rd,h,src,cx,cy,cw,ch){
   if(h<0.6)return;
   for(let k=0;k<ROWS.length;k++){const r=rd[k],c=cand[k]||(cand[k]={prev:null,sum:null,n:0,best:null,bestN:0,img:''});
-    const unknown=r&&r.ds>=T_D&&!(r.ns>=T_N&&r.ns-r.ns2>=0.08);
+    const unknown=r&&(r.ds>=T_D||r.e>=T_E)&&!(r.ns>=T_N&&r.ns-r.ns2>=0.08);
     if(!unknown){c.prev=null;c.n=0;continue;}
-    const p=patchAt(k);if(pstat(p).rms<6){c.prev=null;c.n=0;continue;}
+    const p=patchAt(k);if(pstat(p).rms<18){c.prev=null;c.n=0;continue;}  // 文字がある行は25以上、空の行は11以下(実測)
     if(c.prev&&pncc(p,c.prev)>=0.95){c.n++;for(let i=0;i<p.length;i++)c.sum[i]+=p[i];}else{c.n=1;c.sum=Float32Array.from(p);}
     c.prev=p;
     if(c.n>=3&&c.n>c.bestN){c.bestN=c.n;c.best=Array.from(c.sum,v=>Math.round(v/c.n*10)/10);
