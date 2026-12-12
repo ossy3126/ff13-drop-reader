@@ -99,6 +99,7 @@ function readRows(){
     if(best[k]&&best[k].ns>=0.8&&best[k].ns-best[k].ns2>=0.1&&best[k].ds>=0.9){out.push(best[k]);continue;}  // 読めた行はもう探さない
     let bd=null,ds=-1;for(const d of DIGS){const s=ncc(d,DIGX,y,3);if(s>ds){ds=s;bd=d;}}
     const e=digE(y);
+    if(e>evE)evE=e;
     // 背景の光で「1」の一致が少し下がっただけのときに「4」と読み違えないよう、左半分が空いていれば「1」と確定する
     if(bd==='1'&&ds>=0.6&&ds<T_D&&leftE(y)<10)ds=T_D;
     let bn=null,ns=-1,ns2=-1;
@@ -174,7 +175,15 @@ addEventListener('message',e=>{
   const el=feedLines[e.data.id];delete feedLines[e.data.id];if(!el)return;
   fedNote(el,e.data);
 });
-function finalize(){battle++;show(curItems(),true);curLine=null;}
+// 結果画面に何か出ていたのに1行も読めなかったときは、黙って「ドロップなし」にせず、はっきり知らせる
+let evE=0;
+function finalize(){
+  battle++;const items=curItems();show(items,true);curLine=null;
+  if(!items.length&&evE>=18){
+    setStatus('読めない結果画面がありました（アイテムが出ていたのに読めていません。右の画像を確認してください）','off');
+    notifyUser('ドロップ読み取り','読めない結果画面がありました。ドロップの画面を確認してください');
+  }else if(curTrack){setStatus(srcKind==='cam'?'● OBSから読み取り中':'● 共有中（読み取りOK）','on');}
+}
 function show(items,done){
   const res=document.getElementById('result');
   if(!items.length)res.innerHTML=done?'<span class="none">ドロップなし</span>':'<span class="none">読み取り中…</span>';
@@ -317,7 +326,7 @@ function processFrame(src,sw,sh){
     const h=ncc('H',HX,HY,6);
     document.getElementById('meter').textContent='ITEMS検出の強さ: '+h.toFixed(2)+(srcKind==='cam'?'　／映像 '+sw+'×'+sh+geo:'');
     if(h>=T_H){
-      if(!inEv){inEv=true;best=[null,null,null,null];bestH=-1;bestScore=-1;cnt4=[0,0,0,0];}
+      if(!inEv){inEv=true;best=[null,null,null,null];bestH=-1;bestScore=-1;cnt4=[0,0,0,0];evE=0;}
       miss=0;const rd=readRows();
       rd.forEach((r,k)=>{if(!best[k]||r.ns+r.ds>best[k].ns+best[k].ds)best[k]=r;});
       show(curItems(),false);  // 読めた分からすぐ表示
