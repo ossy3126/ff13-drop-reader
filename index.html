@@ -189,14 +189,18 @@ function pncc(a,b){const A=pstat(a),B=pstat(b);let c=0;for(let i=0;i<a.length;i+
 const nameC=document.createElement('canvas');nameC.width=340;nameC.height=44;const nameX=nameC.getContext('2d');
 function watchUnknown(rd,h,src,cx,cy,cw,ch){
   if(h<0.6)return;
-  for(let k=0;k<ROWS.length;k++){const r=rd[k],c=cand[k]||(cand[k]={prev:null,sum:null,n:0,best:null,bestN:0,img:''});
+  for(let k=0;k<ROWS.length;k++){const r=rd[k],c=cand[k]||(cand[k]={prev:null,sum:null,n:0,best:null,bestN:0,img:'',one:-1});
     const unknown=r&&(r.ds>=T_D||r.e>=T_E)&&!(r.ns>=T_N&&r.ns-r.ns2>=0.08);
     if(!unknown){c.prev=null;c.n=0;continue;}
-    const p=patchAt(k);if(pstat(p).rms<18){c.prev=null;c.n=0;continue;}  // 文字がある行は25以上、空の行は11以下(実測)
+    const p=patchAt(k),rms=pstat(p).rms;if(rms<18){c.prev=null;c.n=0;continue;}  // 文字がある行は25以上、空の行は11以下(実測)
+    const grab=()=>{try{nameX.drawImage(src,cx+cw*(NAMEX-4)/W,cy+ch*(ROWS[k]-2)/H,cw*170/W,ch*22/H,0,0,340,44);return nameC.toDataURL('image/jpeg',0.85);}catch(e){return '';}};
+    // 結果画面をすぐ送って、同じ形が続かなかったとき用に、いちばんはっきりした1コマも取っておく
+    // (その行の個数がはっきり読めているコマは、名前の文字も出そろっている)
+    if(!c.bestN&&r.ds>=T_D){const sc=r.ds+rms/100;if(sc>c.one){c.one=sc;c.best=Array.from(p,v=>Math.round(v*10)/10);c.img=grab();}}
     if(c.prev&&pncc(p,c.prev)>=0.95){c.n++;for(let i=0;i<p.length;i++)c.sum[i]+=p[i];}else{c.n=1;c.sum=Float32Array.from(p);}
     c.prev=p;
     if(c.n>=3&&c.n>c.bestN){c.bestN=c.n;c.best=Array.from(c.sum,v=>Math.round(v/c.n*10)/10);
-      try{nameX.drawImage(src,cx+cw*(NAMEX-4)/W,cy+ch*(ROWS[k]-2)/H,cw*170/W,ch*22/H,0,0,340,44);c.img=nameC.toDataURL('image/jpeg',0.85);}catch(e){c.img='';}}
+      c.img=grab();}
   }
 }
 function learnUnknown(items){
