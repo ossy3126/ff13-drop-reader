@@ -4,24 +4,24 @@
 body{margin:0;background:#05070a radial-gradient(1100px 520px at 75% -80px,#1c2a33 0%,#0a0e12 55%,#05070a 100%) no-repeat;min-height:100vh;color:#eef1f3;font-family:"UD Digi Kyokasho NK","UD Digi Kyokasho NK-R","UD デジタル 教科書体 NK-R","UD デジタル 教科書体 NK","Yu Gothic UI","Meiryo",sans-serif}
 /* 上の帯: 銀色の板 */
 header{padding:10px 16px;background:linear-gradient(180deg,#e3e6e8 0%,#b9bfc4 42%,#8c949a 100%);border-bottom:2px solid #f4f6f7;box-shadow:0 3px 14px rgba(0,0,0,.6);display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:#141a1f}
-button,label.btn{background:#12181d;color:#f2f4f5;border:1px solid #2c363e;border-radius:2px;padding:8px 14px;font-size:15px;cursor:pointer;font-family:inherit;font-style:italic}
+button,label.btn{background:#12181d;color:#f2f4f5;border:1px solid #2c363e;border-radius:2px;padding:8px 14px;font-size:15px;cursor:pointer;font-family:inherit}
 button:hover,label.btn:hover{background:#1f2930;border-color:#9fb0bb}
 button.main{font-size:16px;font-weight:bold;padding:10px 22px;letter-spacing:.04em;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);border:0;background:linear-gradient(180deg,#232d35,#0c1115)}
 button.main:hover{background:linear-gradient(180deg,#31414c,#131b21)}
-button.sub,label.btn.sub{background:rgba(18,24,29,.14);color:#141a1f;border:1px solid rgba(18,24,29,.45);font-size:13px;padding:6px 10px}
-button.sub:hover,label.btn.sub:hover{background:rgba(18,24,29,.3)}
-label.rate{font-size:13px;color:#1b2228;display:flex;gap:6px;align-items:center}
+button.sub,label.btn.sub{background:#2b353d;color:#f2f4f5;border:1px solid #2b353d;font-size:13px;padding:6px 10px}
+button.sub:hover,label.btn.sub:hover{background:#3b4852}
+label.rate{font-size:14px;color:#0c1115;font-weight:bold;display:flex;gap:6px;align-items:center}
 label.rate input{width:16px;height:16px;margin:0;accent-color:#12181d}
 label.rate select{font:inherit;background:#12181d;color:#eef1f3;border:1px solid #2c363e;border-radius:2px;padding:5px 6px}
 label.btn input{display:none}
-#status{margin-left:8px;font-size:20px;font-weight:bold;font-style:italic;padding:6px 20px;background:#12181d;color:#aeb8bf;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)}
-#status.on{background:#0f3d4a;color:#bff3ff}
+#status{margin-left:8px;font-size:16px;font-weight:bold;padding:7px 20px;background:#12181d;color:#aeb8bf;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)}
+#status.on{background:#12181d;color:#8ff0c0}
 #status.off{background:#c62828;color:#fff;animation:blink 1s steps(2) infinite}
 @keyframes blink{50%{opacity:.35}}
 main{padding:16px;display:grid;grid-template-columns:3fr 2fr;gap:16px}
 /* 板: 黒く透けた地に、横の細い線 */
 .panel{background:rgba(8,11,14,.78) repeating-linear-gradient(180deg,transparent 0 25px,rgba(255,255,255,.055) 25px 26px);border-top:1px solid #7d878e;border-bottom:1px solid #2a3239;padding:14px 16px}
-h2{margin:0 0 10px;font-size:17px;color:#f4f6f7;font-weight:bold;font-style:italic;letter-spacing:.14em;text-shadow:0 0 8px rgba(190,230,255,.35)}
+h2{margin:0 0 10px;font-size:16px;color:#f4f6f7;font-weight:bold;letter-spacing:.08em;text-shadow:0 0 8px rgba(190,230,255,.35)}
 h2::before{content:"";display:inline-block;width:26px;height:3px;background:linear-gradient(90deg,#f4f6f7,transparent);vertical-align:middle;margin-right:8px;transform:skewX(-30deg)}
 #result{font-size:34px;line-height:52px;font-weight:bold;font-style:italic;min-height:104px}
 #result .row{display:flex;justify-content:space-between;gap:20px;border-bottom:1px solid rgba(255,255,255,.22);padding:0 10px;text-shadow:0 2px 3px #000}
@@ -29,13 +29,13 @@ h2::before{content:"";display:inline-block;width:26px;height:3px;background:line
 #result .none{color:#77828a}
 #result .unk{color:#ff8a8a}
 #snap{width:100%;background:#000;border:1px solid #2a3239}
-#hist{font-size:15px;line-height:26px;max-height:156px;overflow:auto;font-style:italic}
+#hist{font-size:16px;line-height:26px;max-height:156px;overflow:auto;color:#e6eaed}
 #hist div{border-bottom:0}
 #hist:empty::before{content:'まだありません';color:#66717a;font-size:14px}
-details.panel summary{cursor:pointer;color:#c3ccd2;font-size:15px;font-style:italic;letter-spacing:.08em}
+details.panel summary{cursor:pointer;color:#d5dce1;font-size:15px}
 details.panel a{color:#9fe3f5}
-.note{font-size:13px;color:#98a3ab;margin-top:8px;line-height:26px}
-#meter{font-size:12px;color:#6f7a82;margin-top:6px;font-style:normal;font-weight:normal;line-height:1.5}
+.note{font-size:14px;color:#b9c3ca;margin-top:8px;line-height:26px}
+#meter{font-size:12px;color:#8b969e;margin-top:6px;font-style:normal;font-weight:normal;line-height:1.5}
 [hidden]{display:none !important}
 .fed{color:#9fe3f5;font-size:.85em}
 #track{width:100%;height:520px;border:0;background:#06080b;resize:vertical}
@@ -165,7 +165,7 @@ async function loadTrack(){
     let html=await res.text();const inject='<base href="'+TRACK_URL+'"><style>*:not(pre):not(code){font-family:"UD Digi Kyokasho NK","UD Digi Kyokasho NK-R","UD デジタル 教科書体 NK-R","UD デジタル 教科書体 NK","Yu Gothic UI","Meiryo",sans-serif !important}</style>';
     html=/<head[^>]*>/i.test(html)?html.replace(/<head[^>]*>/i,m=>m+inject):inject+html;
     // 戦闘アイテムはほぼ売らないので、戦闘アイテムの値段はフェニックスの尾だけ出す。改造に使う5つの素材は売らないので、買値(売値の2倍)で「改造で浮く」に分けて出す。ニューゲームは最初からポーションを10個持っているので、最初と全リセットのあとはポーション10個から始める
-    html+='<style>:root{--bg:#06080b;--card:#10161b;--card-border:#39434b;--primary:#dfe4e7;--accent:#e9c66b;--text:#f2f4f5;--text-muted:#8b969e;--empty-slot:#0a0e12}body{background:#06080b}.nav-tab,.ch-btn,.item-add-btn,.slot-card,.drop-panel,.btn-qty,.material-clear-btn,.btn-reset-main,.modal-body,.modal-item-btn,.modal-close-btn,.medical-dissect-container{border-radius:2px !important}.item-name,.nav-tab,.ch-btn{font-style:italic}.item-add-btn{background:#161d23;border-color:#39434b}.btn-qty{background:#2a343c}.modal-item-btn{background:#161d23}.medical-dissect-container{background:#14191e}.slot-card{background:#10161b linear-gradient(180deg,rgba(255,255,255,.05),transparent 40%)}.footer-gil{background:linear-gradient(180deg,#e3e6e8 0%,#b9bfc4 42%,#8c949a 100%);color:#141a1f;border-top:2px solid #f4f6f7;font-style:italic}.total-highlight{color:#0b1014}</style>';
+    html+='<style>:root{--bg:#06080b;--card:#10161b;--card-border:#39434b;--primary:#dfe4e7;--accent:#e9c66b;--text:#f2f4f5;--text-muted:#8b969e;--empty-slot:#0a0e12}body{background:#06080b}.nav-tab,.ch-btn,.item-add-btn,.slot-card,.drop-panel,.btn-qty,.material-clear-btn,.btn-reset-main,.modal-body,.modal-item-btn,.modal-close-btn,.medical-dissect-container{border-radius:2px !important}.item-add-btn{background:#161d23;border-color:#39434b}.btn-qty{background:#2a343c}.modal-item-btn{background:#161d23}.medical-dissect-container{background:#14191e}.slot-card{background:#10161b linear-gradient(180deg,rgba(255,255,255,.05),transparent 40%)}.footer-gil{background:linear-gradient(180deg,#e3e6e8 0%,#b9bfc4 42%,#8c949a 100%);color:#141a1f;border-top:2px solid #f4f6f7}.total-highlight{color:#0b1014}</style>';
     html+='<scr'+'ipt>(function(){var P=\'フェニックスの尾\';function fix(){try{var b=currentMode===\'battle\';document.querySelectorAll(\'.slot-card\').forEach(function(c){var n=c.querySelector(\'.item-name\'),p=c.querySelector(\'.item-price-sub\');if(p)p.style.display=(b&&n&&n.textContent!==P)?\'none\':\'\';});document.querySelectorAll(\'.item-add-btn\').forEach(function(x){var p=x.querySelector(\'.price-tag\');if(p)p.style.display=(b&&x.textContent.indexOf(P)<0)?\'none\':\'\';});var U=[\'高分子体\',\'呪われた牙\',\'極太の骨\',\'ターボジェット\',\'超伝導体\'],sell=0,sav=0,uq={};state.material.slots.forEach(function(x){if(!x)return;var v=(DATA.material.allMap[x.name]||0)*x.qty;if(U.indexOf(x.name)>=0){sav+=v*2;uq[x.name]=v*2;}else sell+=v;});if(!b)document.querySelectorAll(\'.slot-card\').forEach(function(c){var n=c.querySelector(\'.item-name\'),p=c.querySelector(\'.item-price-sub\');if(n&&p&&uq[n.textContent]!=null){p.textContent=\'改造 \'+uq[n.textContent].toLocaleString()+\'G\';p.style.color=\'#ffb74d\';}});var ph=state.battle.slots.reduce(function(s,x){return s+(x&&x.name===P?(DATA.battle.allMap[P]||0)*x.qty:0)},0);var mt=document.getElementById(\'matGilText\');mt.textContent=sell.toLocaleString()+\'G\';if(mt.parentNode.firstChild.nodeType===3)mt.parentNode.firstChild.textContent=\'売る: \';var bt=document.getElementById(\'batGilText\');bt.textContent=ph.toLocaleString()+\'G\';if(bt.parentNode.firstChild.nodeType===3)bt.parentNode.firstChild.textContent=P+\': \';var tt=document.getElementById(\'totalGilText\');tt.textContent=sav.toLocaleString()+\'G\';var w=document.createTreeWalker(tt.parentNode.parentNode,4),t;while(t=w.nextNode()){if(t.nodeValue.indexOf(\'総合計\')>=0||t.nodeValue.indexOf(\'TOTAL\')>=0)t.nodeValue=\'改造で浮く: \';}}catch(e){}}if(typeof renderGrid!==\'function\')return;try{var NL=\'なめらかな革\';if(!DATA.material.allMap[NL]){DATA.material.allMap[NL]=75;(DATA.material.chapters[8]=DATA.material.chapters[8]||[]).push({name:NL,price:75});}}catch(e){}var g=renderGrid,d=renderDropPanel;renderGrid=function(){g.apply(this,arguments);fix();};renderDropPanel=function(){d.apply(this,arguments);fix();};function seed(){try{if(state.battle.slots.every(function(x){return !x})){state.battle.slots[0]={name:\'ポーション\',qty:10};}}catch(e){}}var r0=executeFullReset;executeFullReset=function(){r0.apply(this,arguments);seed();renderGrid();};document.addEventListener(\'DOMContentLoaded\',function(){seed();renderGrid();});})();</scr'+'ipt>';
     trackFrame.srcdoc=html;
   }catch(e){trackLoaded=false;trackMsg.textContent='ドロップツールを読み込めませんでした（ネットにつながっていないと使えません）';}
