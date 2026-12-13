@@ -1,12 +1,14 @@
-# ドロップ読み取りのページで「公開版に登録する」を押すと、「見本: …」という題の issue が作られる。
+# ドロップ読み取りのページが、覚えた名前を「見本: …」という題の issue として送ってくる。
 # それを受け取って、見本を extra.json に足す。
 # 自動で足すのは、このリポジトリの持ち主が作った issue だけ。
 # ほかの人の issue は、持ち主が「ok」というラベルを付けたときだけ足す。
+# 1回の実行で、開いている issue を全部まとめて処理する(続けて届いても取りこぼさない)。
 name: 見本の登録
 
 on:
   issues:
     types: [opened, labeled]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -16,26 +18,25 @@ concurrency: mihon
 
 jobs:
   add:
-    if: >-
-      startsWith(github.event.issue.title, '見本:') &&
-      (
-        (github.event.action == 'opened' && github.event.issue.user.login == github.repository_owner) ||
-        (github.event.action == 'labeled' && github.event.label.name == 'ok' && github.event.sender.login == github.repository_owner)
-      )
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.issue.title, '見本:')
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      OWNER: ${{ github.repository_owner }}
     steps:
       - uses: actions/checkout@v4
 
+      - name: 開いている申し込みを集める
+        run: gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json number,title,body,author,labels > issues.json
+
       - name: 見本を足す
-        env:
-          ISSUE_BODY: ${{ github.event.issue.body }}
         run: node .github/scripts/add-mihon.js
 
       # 名前なしで届いた見本が素材なら、名前を自動で付ける。うまくいかなくても、登録そのものは続ける。
       - name: 素材の名前を付ける
         continue-on-error: true
         run: |
-          if grep -q '公開版に登録しました（名前なし' result.txt; then
+          if grep -q '"name":""' extra.json; then
             sudo apt-get update -qq
             sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-jpn
             python3 -m pip install -q numpy opencv-python-headless
@@ -50,12 +51,13 @@ jobs:
           if git diff --cached --quiet; then
             echo "変更なし"
           else
-            git commit -m "Add a learned item name template"
+            git commit -m "Add learned item name templates"
+            git pull --rebase -q
             git push
           fi
 
       - name: 結果を書いて閉じる
-        env:
-          GH_TOKEN: ${{ github.token }}
-          NUM: ${{ github.event.issue.number }}
-        run: gh issue close "$NUM" --repo "$GITHUB_REPOSITORY" --comment "$(cat result.txt)"
+        run: |
+          node -e 'for(const r of JSON.parse(require("fs").readFileSync("results.json","utf8")))console.log(r.number+"\t"+r.msg)' | while IFS=$'\t' read -r num msg; do
+            gh issue close "$num" --repo "$GITHUB_REPOSITORY" --comment "$msg"
+          done

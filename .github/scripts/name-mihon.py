@@ -40,18 +40,20 @@ def guess(d64):
 
 def main():
     data = json.load(open('extra.json', encoding='utf-8'))
-    if not data.get('items'):
-        return
-    it = data['items'][-1]
-    if it.get('name'):
-        return
-    name = guess(it['d'])
-    if not name:
-        return
-    it['name'] = name
-    json.dump(data, open('extra.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
-    open('extra.json', 'a', encoding='utf-8').write('\n')
-    open('result.txt', 'a', encoding='utf-8').write('素材の名前を自動で付けました（' + name + '）。\n')
+    changed = False
+    for it in data.get('items', []):
+        if it.get('name') or it.get('o'):
+            continue
+        it['o'] = 1                      # 1回試した印(何度も読み直さない)
+        changed = True
+        name = guess(it['d'])
+        if name:
+            it['name'] = name
+            print('素材の名前を付けました:', name)
+    if changed:
+        json.dump(data, open('extra.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+        open('extra.json', 'a', encoding='utf-8').write('\n')
+
 
 if __name__ == '__main__':
     if len(sys.argv) > 1:
