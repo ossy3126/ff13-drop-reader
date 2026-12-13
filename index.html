@@ -47,6 +47,8 @@ details.panel a{color:#9fe3f5}
 .lrow{display:flex;align-items:center;gap:10px;margin-top:8px}
 .lrow img{height:30px;border:1px solid #55626c}
 .lrow .ltag{color:#aab4bb;font-size:13px;min-width:4.5em}
+.lrow .lst{color:#9fe3f5;font-size:13px}
+.lrow .lst.bad{color:#ff8a8a}
 .lrow input{font:inherit;font-size:14px;background:#12181d;color:#eef1f3;border:1px solid #55626c;border-radius:2px;padding:5px 8px;width:19em}
 [hidden]{display:none !important}
 .fed{color:#9fe3f5;font-size:.85em}
@@ -81,8 +83,9 @@ details.panel a{color:#9fe3f5}
 <div class="panel" style="grid-column:1/3"><h2>履歴（新しい順）<button id="clear" class="sub" style="float:right;margin-top:-4px">履歴を消す</button></h2><div id="hist"></div></div>
 <details class="panel" id="learnPanel" style="grid-column:1/3"><summary>自動で覚えた名前（<span id="learnN">0</span>）</summary>
 <div id="learnList"></div>
-<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button id="ghLogin" class="sub">GitHubにログインする（最初の1回だけ）</button><button id="learnExport" class="sub">覚えた名前をファイルに保存する</button></div>
-<div class="note">・登録のない名前が落ちると、その名前の画像を自動で覚えて、次からも同じ画像で出します。名前を打つ必要はありません。<br>・ここに並ぶのは、まだこのブラウザだけが覚えている名前です。「公開版に登録する」を押して、開いたGitHubの画面で緑のボタンを押すと、1〜2分で、最初から入っている名前と同じ扱いになり、だれのページでも読めるようになります。登録が済むと、ここからは消えます。<br>・登録には、GitHubにログインしていることが必要です。「GitHubにログインする」を押して、このブラウザで1回ログインしておくと、次からは「公開版に登録する」と緑のボタンの2回で済みます。</div></details>
+<div class="lrow" style="margin-top:12px"><span id="keyState" class="ltag"></span><input type="password" id="keyIn" placeholder="鍵をここに貼る" autocomplete="off"><button id="keySave" class="sub">保存</button><button id="keyDel" class="sub" hidden>鍵を消す</button></div>
+<div style="margin-top:10px"><button id="learnExport" class="sub">覚えた名前をファイルに保存する</button></div>
+<div class="note">・登録のない名前が落ちると、その名前の画像を自動で覚えて、次からも同じ画像で出します。名前を打つ必要はありません。<br>・ここに並ぶのは、まだこのブラウザだけが覚えている名前です。公開版に入ると、最初から入っている名前と同じ扱いになり、ここからは消えます。<br>・登録用の鍵が入っているブラウザでは、覚えた名前を自動で公開版に送ります。何も押さなくて大丈夫です。<br>・鍵がないブラウザでは、「公開版に登録する」を押して、開いたGitHubの画面で緑のボタンを押すと、申し込みができます（GitHubへのログインが必要です）。</div></details>
 <div class="panel" id="trackPanel" style="grid-column:1/3" hidden><h2>ドロップ（枠の並びと合計ギル）<span id="trackMsg"></span></h2><iframe id="track" title="ドロップ"></iframe></div>
 <details class="panel" style="grid-column:1/3"><summary>使い方と注意（押すと開きます）</summary><div class="note"><b>「ゲーム画面を共有」で読むとき</b><br>
 ・ゲームのウィンドウ（または、ゲームを全画面で映している画面）を選んでください。<br>
@@ -158,13 +161,31 @@ async function loadShared(){
   const before=learned.length;
   learned=learned.filter(L=>{const dup=shared.some(S=>tplSim(L.d,S.d)>=0.85);if(dup)dropLearned(L);return !dup;});
   if(learned.length!==before)saveLearned();
+  renderLearn();sendAll();
+}
+function issueTitle(L){return '見本: '+(L.name||'名前なし');}
+function issueBody(L){return 'Press the green button below to register this name.\n\nname: '+(L.name||'(none)')+'\n\n```mihon\n'+JSON.stringify({v:2,name:L.name||'',d:dToB64(L.d)})+'\n```\n';}
+function issueUrl(L){   // 鍵がない人用: GitHubの画面を開くリンク(短くしてある)
+  return ISSUE_URL+'?title='+encodeURIComponent(issueTitle(L))+'&body='+encodeURIComponent(issueBody(L));
+}
+// 登録用の鍵(GitHubのアクセストークン)がこのブラウザに入っていれば、覚えた名前を自動で公開版に送る。
+// ログインもボタンも要らない。鍵は持ち主だけが持つ。鍵はこのブラウザの中にだけ置き、ページには書かない。
+const GKEY='dropReader.ghKey',API_URL='https://api.github.com/repos/ossy3126/ff13-drop-reader/issues';
+function ghKey(){try{return localStorage.getItem(GKEY)||'';}catch(e){return '';}}
+const sendState={};   // 見本のid → '送信中' / エラーの文
+async function sendLearned(L){
+  const k=ghKey();if(!k||L.sent||sendState[L.id]==='送信中')return;
+  sendState[L.id]='送信中';renderLearn();
+  try{
+    const res=await fetch(API_URL,{method:'POST',headers:{'Authorization':'Bearer '+k,'Accept':'application/vnd.github+json','Content-Type':'application/json'},body:JSON.stringify({title:issueTitle(L),body:issueBody(L)})});
+    if(res.status===201){L.sent=Date.now();saveLearned();delete sendState[L.id];}
+    else if(res.status===401)sendState[L.id]='鍵が正しくないか、期限が切れています';
+    else if(res.status===403||res.status===404)sendState[L.id]='この鍵では登録できません（'+res.status+'）';
+    else sendState[L.id]='送れませんでした（'+res.status+'）';
+  }catch(e){sendState[L.id]='送れませんでした（通信）';}
   renderLearn();
 }
-function issueUrl(L){
-  // リンクは短くしておく(GitHubにログインしていないと、ログインのあとに戻るリンクが長くなりすぎて、エラーになるため)
-  const body='Press the green button below to register this name.\n\nname: '+(L.name||'(none)')+'\n\n```mihon\n'+JSON.stringify({v:2,name:L.name||'',d:dToB64(L.d)})+'\n```\n';
-  return ISSUE_URL+'?title='+encodeURIComponent('見本: '+(L.name||'名前なし'))+'&body='+encodeURIComponent(body);
-}
+function sendAll(){if(ghKey())learned.forEach(L=>{if(!L.sent&&!sendState[L.id])sendLearned(L);});}
 // gaussian kernel sigma 3, ksize 25 (same as OpenCV)
 const KR=12,K=new Float32Array(2*KR+1);{let s=0;for(let i=-KR;i<=KR;i++){K[i+KR]=Math.exp(-i*i/18);s+=K[i+KR];}for(let i=0;i<K.length;i++)K[i]/=s;}
 const work=document.getElementById('work'),wctx=work.getContext('2d',{willReadFrequently:true});
@@ -252,7 +273,7 @@ function learnUnknown(items){
   for(const it of items){if(it.row===undefined)continue;const c=cand[it.row];if(!c||!c.best||learned.length>=LMAX)continue;
     const id=learned.reduce((a,L)=>Math.max(a,L.id),0)+1,L={id:id,name:'',d:c.best,png:c.img};
     learned.push(L);regLearned(L);it.name='？未登録'+id;it.L=L;made++;}
-  if(made){saveLearned();renderLearn();}
+  if(made){saveLearned();renderLearn();sendAll();}
   return made;
 }
 function renderLearn(open){
@@ -261,18 +282,29 @@ function renderLearn(open){
   ls.textContent='';
   if(!learned.length){const e=document.createElement('div');e.className='note';e.textContent='まだありません。登録のない名前が落ちると、自動でここに並びます。';ls.appendChild(e);}
   document.getElementById('learnExport').hidden=!learned.length;
+  renderKey();
   for(const L of learned){const row=document.createElement('div');row.className='lrow';
     if(L.png){const im=document.createElement('img');im.src=L.png;im.alt='';row.appendChild(im);}
         if(L.name){const nm=document.createElement('span');nm.textContent=L.name;row.appendChild(nm);}
-    const pub=document.createElement('button');pub.className='sub';pub.textContent='公開版に登録する';
-    pub.onclick=()=>{window.open(issueUrl(L),'_blank','noopener');};row.appendChild(pub);
-    const cp=document.createElement('button');cp.className='sub';cp.textContent='リンクをコピー';cp.title='GitHubにログインしているブラウザに貼って開くと、同じ画面になります';
-    cp.onclick=()=>{navigator.clipboard.writeText(issueUrl(L)).then(()=>{cp.textContent='コピーしました';setTimeout(()=>{cp.textContent='リンクをコピー';},2000);}).catch(()=>{});};row.appendChild(cp);
+    if(ghKey()){   // 鍵があるとき: 自動で送るので、状態だけ出す
+      const st=document.createElement('span');st.className='lst';
+      st.textContent=L.sent?'公開版に送りました（1〜2分で入ります）':(sendState[L.id]||'これから送ります');
+      if(sendState[L.id]&&sendState[L.id]!=='送信中'){st.classList.add('bad');const re=document.createElement('button');re.className='sub';re.textContent='もう一度送る';re.onclick=()=>{delete sendState[L.id];sendLearned(L);};row.appendChild(st);row.appendChild(re);}
+      else row.appendChild(st);
+    }else{         // 鍵がないとき: GitHubの画面を開いて、自分で送る
+      const pub=document.createElement('button');pub.className='sub';pub.textContent='公開版に登録する';
+      pub.onclick=()=>{window.open(issueUrl(L),'_blank','noopener');};row.appendChild(pub);
+      const cp=document.createElement('button');cp.className='sub';cp.textContent='リンクをコピー';cp.title='GitHubにログインしているブラウザに貼って開くと、同じ画面になります';
+      cp.onclick=()=>{navigator.clipboard.writeText(issueUrl(L)).then(()=>{cp.textContent='コピーしました';setTimeout(()=>{cp.textContent='リンクをコピー';},2000);}).catch(()=>{});};row.appendChild(cp);
+    }
     const del=document.createElement('button');del.className='sub';del.textContent='消す';
     del.onclick=()=>{learned=learned.filter(x=>x!==L);dropLearned(L);saveLearned();renderLearn();};row.appendChild(del);
     ls.appendChild(row);}
 }
-document.getElementById('ghLogin').onclick=()=>{window.open('https://github.com/login','_blank','noopener');};
+function renderKey(){const has=!!ghKey();document.getElementById('keyIn').hidden=has;document.getElementById('keySave').hidden=has;document.getElementById('keyDel').hidden=!has;
+  document.getElementById('keyState').textContent=has?'登録用の鍵: 入っています。覚えた名前は、自動で公開版に送ります。':'登録用の鍵（持ち主用）:';}
+document.getElementById('keySave').onclick=()=>{const v=document.getElementById('keyIn').value.trim();if(!v)return;try{localStorage.setItem(GKEY,v);}catch(e){}document.getElementById('keyIn').value='';for(const k in sendState)delete sendState[k];renderLearn();sendAll();};
+document.getElementById('keyDel').onclick=()=>{try{localStorage.removeItem(GKEY);}catch(e){}renderLearn();};
 document.getElementById('learnExport').onclick=()=>{
   const b=new Blob([JSON.stringify({v:1,items:learned.map(L=>({name:L.name||'',d:L.d,png:L.png||''}))})],{type:'application/json'});
   const u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='drop-reader-mihon.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);
