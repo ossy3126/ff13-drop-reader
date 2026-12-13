@@ -31,6 +31,17 @@ jobs:
           ISSUE_BODY: ${{ github.event.issue.body }}
         run: node .github/scripts/add-mihon.js
 
+      # 名前なしで届いた見本が素材なら、名前を自動で付ける。うまくいかなくても、登録そのものは続ける。
+      - name: 素材の名前を付ける
+        continue-on-error: true
+        run: |
+          if grep -q '公開版に登録しました（名前なし' result.txt; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-jpn
+            python3 -m pip install -q numpy opencv-python-headless
+            python3 .github/scripts/name-mihon.py
+          fi
+
       - name: 保存して公開する
         run: |
           git config user.name "github-actions[bot]"
