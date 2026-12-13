@@ -125,8 +125,15 @@ function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 // だれかが「公開版に登録する」で送った見本は、公開ページの extra.json に入る。開いたときに読み込んで、全員が読めるようにする。
 const SHARED_URL='https://ossy3126.github.io/ff13-drop-reader/extra.json';
 const ISSUE_URL='https://github.com/ossy3126/ff13-drop-reader/issues/new';
-function dToB64(d){let t='';for(const v of d){const q=Math.max(-127,Math.min(127,Math.round(v/2)));t+=String.fromCharCode(q<0?q+256:q);}return btoa(t).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
-function b64ToD(b){const t=atob(b.replace(/-/g,'+').replace(/_/g,'/'));const d=new Array(t.length);for(let i=0;i<t.length;i++){let v=t.charCodeAt(i);if(v>127)v-=256;d[i]=v*2;}return d;}
+// 送るときは、リンクを短くするために、1つの数を16段階(4ビット)に丸めて詰める。形の比べ方は濃さの倍率に左右されないので、これで足りる。
+function dToB64(d){let mx=1;for(const v of d)mx=Math.max(mx,Math.abs(v));let t='';
+  for(let i=0;i<d.length;i+=2){const a=Math.round(d[i]/mx*7)+8,b=Math.round((d[i+1]||0)/mx*7)+8;t+=String.fromCharCode(a*16+b);}
+  return btoa(t).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+function b64ToD(b){const t=atob(b.replace(/-/g,'+').replace(/_/g,'/'));const d=[];for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);d.push(((c>>4)-8)*16,((c&15)-8)*16);}return d;}
+// 見本そのものから、名前の画像を作る(公開版の見本には写真を付けないので、これを表示に使う)
+function tplImage(d){try{const c=document.createElement('canvas');c.width=120;c.height=18;const x=c.getContext('2d'),im=x.createImageData(120,18);
+  for(let i=0;i<d.length;i++){const v=Math.max(0,Math.min(255,40+d[i]*1.7));im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=v;im.data[i*4+3]=255;}
+  x.putImageData(im,0,0);const c2=document.createElement('canvas');c2.width=340;c2.height=51;const x2=c2.getContext('2d');x2.imageSmoothingQuality='high';x2.drawImage(c,0,0,340,51);return c2.toDataURL('image/png');}catch(e){return '';}}
 // 2つの見本(120x18)が同じ名前の形かどうか。左右に少しずれていても同じとみなす。
 function tplSim(a,b){let best=-1;for(let sh=-4;sh<=4;sh++){let sa=0,sb=0,n=0;
     for(let y=0;y<18;y++)for(let x=Math.max(0,sh);x<Math.min(120,120+sh);x++){sa+=a[y*120+x];sb+=b[y*120+x-sh];n++;}
@@ -145,7 +152,7 @@ async function loadShared(){
     if(shared.some(S=>tplSim(d,S.d)>=0.85&&(S.name||'')===(it.name||'')))return;      // 同じものが2つ送られていたら1つだけ使う
     let name=typeof it.name==='string'?it.name.slice(0,30):'';
     if(!name){for(const n of builtin){if(tplSim(d,Array.from(TP[n].z))>=0.85){name=n;break;}}}   // 最初から入っている名前と同じ形なら、その名前として扱う
-    const k='\u0002'+i,S={id:'s'+i,name:name,png:typeof it.png==='string'&&it.png.indexOf('data:image/jpeg;base64,')===0?it.png:'',d:d,shared:true};
+    const k='\u0002'+i,S={id:'s'+i,name:name,png:name?'':tplImage(d),d:d,shared:true};
     addTP(k,d,120,18);NAMES.push(k);LN[k]=S;shared.push(S);});
   // 公開版に入ったものは、このブラウザで覚えた分からは外す(置き場所を1つにする)
   const before=learned.length;
@@ -154,12 +161,10 @@ async function loadShared(){
   renderLearn();
 }
 function issueUrl(L){
-  const data=JSON.stringify({v:1,name:L.name||'',d:dToB64(L.d),png:L.sm||''});
-  const body='ドロップ読み取りが自動で覚えた名前です。\nこのまま下の緑のボタン（Create / Submit new issue）を押すと、公開版に登録されます。\n\n名前: '+(L.name||'（名前なし。画像で表示します）')+'\n\n```mihon\n'+data+'\n```\n';
-  return ISSUE_URL+'?title='+encodeURIComponent('見本: '+(L.name||'（名前なし）'))+'&body='+encodeURIComponent(body);
+  // リンクは短くしておく(GitHubにログインしていないと、ログインのあとに戻るリンクが長くなりすぎて、エラーになるため)
+  const body='Press the green button below to register this name.\n\nname: '+(L.name||'(none)')+'\n\n```mihon\n'+JSON.stringify({v:2,name:L.name||'',d:dToB64(L.d)})+'\n```\n';
+  return ISSUE_URL+'?title='+encodeURIComponent('見本: '+(L.name||'名前なし'))+'&body='+encodeURIComponent(body);
 }
-function makeSmall(L){   // 送るための小さい画像(170x22)。押したときにすぐ使えるよう、先に作っておく
-  if(L.sm||!L.png)return;const im=new Image();im.onload=()=>{try{const c=document.createElement('canvas');c.width=170;c.height=22;c.getContext('2d').drawImage(im,0,0,170,22);L.sm=c.toDataURL('image/jpeg',0.6);saveLearned();}catch(e){}};im.src=L.png;}
 // gaussian kernel sigma 3, ksize 25 (same as OpenCV)
 const KR=12,K=new Float32Array(2*KR+1);{let s=0;for(let i=-KR;i<=KR;i++){K[i+KR]=Math.exp(-i*i/18);s+=K[i+KR];}for(let i=0;i<K.length;i++)K[i]/=s;}
 const work=document.getElementById('work'),wctx=work.getContext('2d',{willReadFrequently:true});
@@ -260,7 +265,6 @@ function renderLearn(open){
     if(L.png){const im=document.createElement('img');im.src=L.png;im.alt='';row.appendChild(im);}
         const inp=document.createElement('input');inp.type='text';inp.value=L.name||'';inp.placeholder='ドロップに入れる素材なら名前を入れる';inp.maxLength=30;
     inp.onchange=()=>{L.name=inp.value.trim();saveLearned();};row.appendChild(inp);
-    makeSmall(L);
     const pub=document.createElement('button');pub.className='sub';pub.textContent='公開版に登録する';
     pub.onclick=()=>{window.open(issueUrl(L),'_blank','noopener');};row.appendChild(pub);
     const cp=document.createElement('button');cp.className='sub';cp.textContent='リンクをコピー';cp.title='GitHubにログインしているブラウザに貼って開くと、同じ画面になります';
