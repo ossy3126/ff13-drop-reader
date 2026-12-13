@@ -81,8 +81,8 @@ details.panel a{color:#9fe3f5}
 <div class="panel" style="grid-column:1/3"><h2>履歴（新しい順）<button id="clear" class="sub" style="float:right;margin-top:-4px">履歴を消す</button></h2><div id="hist"></div></div>
 <details class="panel" id="learnPanel" style="grid-column:1/3"><summary>自動で覚えた名前（<span id="learnN">0</span>）</summary>
 <div id="learnList"></div>
-<div style="margin-top:10px"><button id="learnExport" class="sub">覚えた名前をファイルに保存する</button></div>
-<div class="note">・登録のない名前が落ちると、その名前の画像を自動で覚えて、次からも同じ画像で出します。名前を打つ必要はありません。<br>・ここに並ぶのは、まだこのブラウザだけが覚えている名前です。「公開版に登録する」を押して、開いたGitHubの画面で緑のボタンを押すと、1〜2分で、最初から入っている名前と同じ扱いになり、だれのページでも読めるようになります。登録が済むと、ここからは消えます。<br>・GitHubにログインしていないブラウザでは、「リンクをコピー」を押して、ログインしているブラウザに貼って開いてください。</div></details>
+<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button id="ghLogin" class="sub">GitHubにログインする（最初の1回だけ）</button><button id="learnExport" class="sub">覚えた名前をファイルに保存する</button></div>
+<div class="note">・登録のない名前が落ちると、その名前の画像を自動で覚えて、次からも同じ画像で出します。名前を打つ必要はありません。<br>・ここに並ぶのは、まだこのブラウザだけが覚えている名前です。「公開版に登録する」を押して、開いたGitHubの画面で緑のボタンを押すと、1〜2分で、最初から入っている名前と同じ扱いになり、だれのページでも読めるようになります。登録が済むと、ここからは消えます。<br>・登録には、GitHubにログインしていることが必要です。「GitHubにログインする」を押して、このブラウザで1回ログインしておくと、次からは「公開版に登録する」と緑のボタンの2回で済みます。</div></details>
 <div class="panel" id="trackPanel" style="grid-column:1/3" hidden><h2>ドロップ（枠の並びと合計ギル）<span id="trackMsg"></span></h2><iframe id="track" title="ドロップ"></iframe></div>
 <details class="panel" style="grid-column:1/3"><summary>使い方と注意（押すと開きます）</summary><div class="note"><b>「ゲーム画面を共有」で読むとき</b><br>
 ・ゲームのウィンドウ（または、ゲームを全画面で映している画面）を選んでください。<br>
@@ -272,6 +272,7 @@ function renderLearn(open){
     del.onclick=()=>{learned=learned.filter(x=>x!==L);dropLearned(L);saveLearned();renderLearn();};row.appendChild(del);
     ls.appendChild(row);}
 }
+document.getElementById('ghLogin').onclick=()=>{window.open('https://github.com/login','_blank','noopener');};
 document.getElementById('learnExport').onclick=()=>{
   const b=new Blob([JSON.stringify({v:1,items:learned.map(L=>({name:L.name||'',d:L.d,png:L.png||''}))})],{type:'application/json'});
   const u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='drop-reader-mihon.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);
