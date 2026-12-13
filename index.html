@@ -253,11 +253,11 @@ function pstat(a){let m=0;for(const v of a)m+=v;m/=a.length;let q=0;for(const v 
 function pncc(a,b){const A=pstat(a),B=pstat(b);let c=0;for(let i=0;i<a.length;i++)c+=(a[i]-A.m)*(b[i]-B.m);return c/(A.n*B.n+1e-6);}
 const nameC=document.createElement('canvas');nameC.width=340;nameC.height=44;const nameX=nameC.getContext('2d');
 function watchUnknown(rd,h,src,cx,cy,cw,ch){
-  if(h<0.6)return;
+  if(h<T_H)return;   // OBSの映像では見出しの強さが0.6前後までしか上がらないので、結果画面と判定する線(T_H)にそろえる
   for(let k=0;k<ROWS.length;k++){const r=rd[k],c=cand[k]||(cand[k]={prev:null,sum:null,n:0,best:null,bestN:0,img:'',one:-1});
     const unknown=r&&(r.ds>=T_D||r.e>=T_E)&&!(r.ns>=T_N&&r.ns-r.ns2>=0.08);
     if(!unknown){c.prev=null;c.n=0;continue;}
-    const p=patchAt(k),rms=pstat(p).rms;if(rms<18){c.prev=null;c.n=0;continue;}  // 文字がある行は25以上、空の行は11以下(実測)
+    const p=patchAt(k),rms=pstat(p).rms;if(rms<14){c.prev=null;c.n=0;continue;}  // 文字がある行は25以上、空の行は11以下(実測)
     const grab=()=>{try{nameX.drawImage(src,cx+cw*(NAMEX-4)/W,cy+ch*(ROWS[k]-2)/H,cw*170/W,ch*22/H,0,0,340,44);return nameC.toDataURL('image/jpeg',0.85);}catch(e){return '';}};
     // 結果画面をすぐ送って、同じ形が続かなかったとき用に、いちばんはっきりした1コマも取っておく
     // (その行の個数がはっきり読めているコマは、名前の文字も出そろっている)
