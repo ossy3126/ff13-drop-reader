@@ -138,6 +138,22 @@ function tplImage(d){try{const c=document.createElement('canvas');c.width=120;c.
   for(let i=0;i<d.length;i++){const v=Math.max(0,Math.min(255,40+d[i]*1.7));im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=v;im.data[i*4+3]=255;}
   x.putImageData(im,0,0);const c2=document.createElement('canvas');c2.width=340;c2.height=51;const x2=c2.getContext('2d');x2.imageSmoothingQuality='high';x2.drawImage(c,0,0,340,51);return c2.toDataURL('image/png');}catch(e){return '';}}
 // 2つの見本(120x18)が同じ名前の形かどうか。左右に少しずれていても同じとみなす。
+// 読めなかった名前の形(120x18)が、持っている見本のどれかと同じ名前かを調べる。全体の一致(s)と、4つに分けた部分の最低値(pm)を返す。
+function patchFit(a,b){let best=-2,bx=0,by=0;
+  const cor=(x1,x2,dx,dy)=>{let sa=0,sb=0,n=0;const xa=Math.max(x1,dx,0),xb=Math.min(x2,120+dx,120),ya=Math.max(0,dy),yb=Math.min(18,18+dy);if(xb-xa<8)return null;
+    for(let y=ya;y<yb;y++)for(let x=xa;x<xb;x++){sa+=a[(y-dy)*120+x-dx];sb+=b[y*120+x];n++;}
+    sa/=n;sb/=n;let c=0,qa=0,qb=0;
+    for(let y=ya;y<yb;y++)for(let x=xa;x<xb;x++){const u=a[(y-dy)*120+x-dx]-sa,v=b[y*120+x]-sb;c+=u*v;qa+=u*u;qb+=v*v;}
+    return {r:c/(Math.sqrt(qa*qb)+1e-6),e:Math.sqrt(qb/n)};};
+  for(let dy=-2;dy<=2;dy++)for(let dx=-8;dx<=8;dx++){const r=cor(0,120,dx,dy);if(r&&r.r>best){best=r.r;bx=dx;by=dy;}}
+  let pm=1;for(let p=0;p<4;p++){const r=cor(p*30,p*30+30,bx,by);if(!r||r.e<6)continue;pm=Math.min(pm,r.r);}
+  return {s:best,pm:pm};}
+function matchKnown(d){let b1=null,b2=null;
+  for(const n of NAMES){const t=TP[n];if(!t||t.w!==120||t.h!==18)continue;const f=patchFit(d,t.z);f.n=n;
+    if(!b1||f.s>b1.s){if(b1&&dispName(b1.n)!==dispName(n))b2=b1;b1=f;}else if((!b2||f.s>b2.s)&&dispName(n)!==dispName(b1.n))b2=f;}
+  if(!b1||b1.s<0.72||b1.pm<0.6||b1.pm<b1.s*0.8)return null;
+  if(b2&&b1.s-b2.s<0.08&&!(b2.pm<0.6&&b2.pm<b1.pm-0.15))return null;
+  return b1.n;}
 function tplSim(a,b){let best=-1;for(let sh=-4;sh<=4;sh++){let sa=0,sb=0,n=0;
     for(let y=0;y<18;y++)for(let x=Math.max(0,sh);x<Math.min(120,120+sh);x++){sa+=a[y*120+x];sb+=b[y*120+x-sh];n++;}
     sa/=n;sb/=n;let c=0,qa=0,qb=0;
@@ -283,15 +299,19 @@ function readRows(){
     if(e>evE)evE=e;
     // 背景の光で「1」の一致が少し下がっただけのときに「4」と読み違えないよう、左半分が空いていれば「1」と確定する
     if(bd==='1'&&ds>=0.5&&ds<T_D&&leftE(y)<20)ds=T_D;
-    let bn=null,ns=-1,ns2=-1;
-    if(ds>=0.3||e>=T_E){for(const n of NAMES){const s=ncc(n,NAMEX,y,3,23);if(s>ns){if(bn===null||dispName(n)!==dispName(bn))ns2=ns;ns=s;bn=n;}else if(s>ns2&&dispName(n)!==dispName(bn))ns2=s;}}  // 名前は横にスライドして出てくるので横に広く探す
+    let bn=null,ns=-1,ns2=-1,bn2=null;
+    if(ds>=0.3||e>=T_E){for(const n of NAMES){const s=ncc(n,NAMEX,y,3,23);if(s>ns){if(bn===null||dispName(n)!==dispName(bn)){ns2=ns;bn2=bn;}ns=s;bn=n;}else if(s>ns2&&dispName(n)!==dispName(bn)){ns2=s;bn2=n;}}}  // 名前は横にスライドして出てくるので横に広く探す
     // 1文字だけ違う別の名前に吸い込まれていないか確かめる。合っていない部分があれば、知らない名前として扱う(あとで自動で覚える)。
     // 実測: 正しい名前は部分の最低値が0.76以上(全体の0.92倍以上)。似た別の名前は 野獣の爪←巨獣の爪 0.32、極太の骨←盤古の骨 0.58(全体の0.81倍)。
     if(bn!==null&&ns>=0.5){
       let pm=ns>=T_N?nccParts(bn,NAMEX,y,3,23):0;
       // 一致が低め、または部分の確かめに落ちたときは、少し伸び縮みさせて当て直す(映像の大きさの小さなずれを吸収する)
       if(!window.__noFit&&(ns<0.85||(pm<0.68&&pm<ns*0.88))){const f=nccFit(bn,NAMEX,y);if(f&&f.s>=0.8&&f.s>ns+0.03){ns=f.s;pm=f.pm;}}
-      if(ns>=T_N&&pm<0.68&&pm<ns*0.88)ns=T_N-0.05;}
+      // OBS経由のぼやけた映像では、正しい名前でも部分の最低値が0.63まで下がる(実測)。別の名前は0.55以下、または全体の0.78倍以下(バリアスモークとパワースモーク)なので、0.6以上かつ全体の0.8倍以上なら通す
+      if(ns>=T_N&&pm<0.68&&pm<ns*0.88&&(pm<0.6||pm<ns*0.8))ns=T_N-0.05;
+      // 1文字違いの名前(野獣の爪と巨獣の爪)は、ぼやけると全体の差が0.08を切る。そのときは部分で見分ける:
+      // 1位はどの部分も合っていて、2位は合わない部分がはっきりあるなら、1位で確定する
+      else if(ns>=T_N&&ns-ns2<0.08&&bn2!==null&&pm>=0.6&&pm>=ns*0.8){const p2=nccParts(bn2,NAMEX,y,3,23);if(p2<0.6&&p2<pm-0.15)ns2=ns-0.1;}}
     // ポーションだけは5個・6個もあるので、その数字も確かめる(ほかのアイテムでは3との読み違いを避けるため使わない)
     if(bn==='ポーション'&&ns>=T_N){for(const d of ['5','6']){const sc=ncc(d,DIGX,y,3);if(sc>ds){ds=sc;bd=d;}}}
     // 怪魔の翼は7章で8個まとめて落ちるので、8も確かめる(8の見本は2や6にも似るので、ほかの名前では使わない)
@@ -341,8 +361,10 @@ function learnUnknown(items){
   let made=0;
   for(const it of items){if(it.row===undefined)continue;const c=cand[it.row];if(!c||!c.best)continue;
     // もう持っている見本(公開版・このブラウザで覚えた分)と同じ形なら、新しく覚えずにその名前として扱う(二重登録を防ぐ)
-    let same=null,ss=0.85;for(const n of NAMES){const t=TP[n];if(!t||t.w!==120||t.h!==18||!LN[n])continue;const s=tplSim(c.best,t.z);if(s>=ss){ss=s;same=n;}}
-    if(same){const L=LN[same];it.name=L.name||('？未登録'+L.id);it.L=L.name?null:L;delete it.row;continue;}
+    // (最初から入っている見本とも比べる。OBS経由のぼやけた映像で読みそこねた名前を、ここで拾う)
+    let same=matchKnown(c.best);
+    if(!same){let ss=0.85;for(const n of NAMES){const t=TP[n];if(!t||t.w!==120||t.h!==18||!LN[n])continue;const s=tplSim(c.best,t.z);if(s>=ss){ss=s;same=n;}}}
+    if(same){const L=LN[same];if(L){it.name=L.name||('？未登録'+L.id);it.L=L.name?null:L;}else it.name=dispName(same);delete it.row;continue;}
     if(learned.length>=LMAX)continue;
     const id=learned.reduce((a,L)=>Math.max(a,L.id),0)+1,L={id:id,name:'',d:c.best,png:c.img};
     learned.push(L);regLearned(L);it.name='？未登録'+id;it.L=L;made++;}
