@@ -41,6 +41,7 @@ h2{margin:0 0 10px;font-size:16px;color:#f4f6f7;font-weight:bold;letter-spacing:
 details.panel summary{cursor:pointer;color:#d5dce1;font-size:15px}
 details.panel a{color:#9fe3f5}
 .note{font-size:14px;color:#d0d8dd;margin-top:8px;line-height:26px}
+#gilLine{font-size:12px;color:#9fb3c8;margin-top:4px}
 #meter{font-size:12px;color:#aab4bb;margin-top:6px;font-style:normal;font-weight:normal;line-height:1.5}
 .nimg{height:46px;vertical-align:middle}
 .himg{height:24px;vertical-align:middle;margin-right:4px}
@@ -69,6 +70,7 @@ details.panel a{color:#9fe3f5}
 <option value="60">1秒に60回(重い)</option>
 </select></label>
 <label class="rate"><input type="checkbox" id="notify">結果をWindowsの通知でも出す</label>
+<label class="rate" title="店の画面とメインメニューの左下に出る所持ギルを、1秒に2回だけ確かめて控えます"><input type="checkbox" id="gilOn" checked>所持ギルを控える（店・メニューの画面）</label>
 <label class="rate" id="feedBox" hidden><input type="checkbox" id="feed">結果を「ドロップ」ツールにも自動で入れる</label>
 <label class="rate" id="trackBox" hidden><input type="checkbox" id="trackOn">下にドロップツールを表示して、結果を自動で入れる</label>
 <label class="btn sub">動画ファイルで試す<input type="file" id="file" accept="video/*"></label>
@@ -77,7 +79,7 @@ details.panel a{color:#9fe3f5}
 </header>
 <main>
 <div class="panel res"><h2>最新の戦闘結果（ITEMS）</h2><div id="result"><span class="none">まだありません</span></div>
-<div id="meter"></div></div>
+<div id="meter"></div><div id="gilLine"></div></div>
 <div class="panel"><h2>読み取った瞬間の画面</h2><canvas id="snap" width="640" height="226"></canvas>
 <div class="note">数字が読めない時（？）は、この画像で確かめてください。</div></div>
 <div class="panel" style="grid-column:1/3"><h2>履歴（新しい順）<button id="clear" class="sub" style="float:right;margin-top:-4px">履歴を消す</button></h2><div id="hist"></div></div>
@@ -643,7 +645,85 @@ function checkNewGame(){
   if(sc>=0.75){ngOff=0;if(++ngOn>=2&&!ngDone){ngDone=true;newGameReset();}}   // 2コマ続けて映ったら1回だけリセット
   else{ngOn=0;if(++ngOff>=10)ngDone=false;}                                      // 確認が消えてしばらくしたら、次のニューゲームに備える
 }
+/* ---------- 所持ギルを控える ----------
+   店の画面とメインメニューの左下に出る「3,530 ギル」を、1秒に2回だけ確かめて、読めた金額を1つ控えておく。
+   - 数の先頭の位置は画面ごとに決まっていて、桁数ぶん右に「ギル」の字が来る。そこで、桁数を1〜7と仮定して「ギル」の字を探し、
+     見つかった桁数で数字を1つずつ見本(0〜9)と比べる。
+   - 見本はメニューの字(明るい地に暗い字)から作ったもの。店は暗い地に白い字なので、明暗を逆にして比べる。
+   - 座標は 1920x1080 のゲーム画面でのもの。 */
+const GIL_TPL={"d":["jY2NjY2Ojo2NjY2OjY6Ojo6Njo6NjY2Ojo6OhHNzdHiOjo6Njo2Ojo2OjY6Mj4x8ZmBhbYyOjY2Ojo6OjY6NjG9gAAEBAQEBAUpij46Ojo6Njol/W0wBDBkaGhUCOkx9hI6Pj42Of2IuAgEYLC0sKAIAAl9sjo6Pjo52IAwALVuIiIh7KhkBIEmQj4+PjG0CAABCaY+Pj4RFKgABQImOj46HUAABAY2Pj4+Pj41eAQEsYoCOjoYzAR4ijo6Pj4+OjmIiASxie4+OhSMBJy6Ojo+Oj4+PZCwBFjZ3j4+FIwAnLJCPj4+Pj49lLgERLXWPj4UkACctjY+Pj5CQjGQrARAudo6PhiQBJiuPj4+PkI+NZC0CEC12j4+FIgEoLo6PjpCQj45jKgAQLnWQj4YkACYtkZCPkI+QkWUuAREudpCQhzYCHiOQkJCQkI+OYSQAHkV4j5CITgEBAY+QkZCQkI5gAgAuY4GPkIpQAQEAbn2PkZCKbkUBAS1kgY+Qi1QBAQBedpCRkYlfPQEGL2mHj5GQezkZASZPeHl5bicUAENckI+SkZCCZC4CAQEBAAABAQECYnCRkJGRkZCKaVYoGwIAAQ4mTFmJjJGQkZGRkJB0Zzk0IiIjKjlaaJGRkZGRkZGRkZKRkZKRkpGSkpGSkZKRkZKRkZGRkZGRkZGSkZKSkpKRkpGSkg==","jY2NjY2NjY2NjY2Njo2NjY2NjY2NjY2NjY2NjY6NjY6OjY2Ojo6Ojo2NjY2Ojo6OjY2NjY6Ojo6Ojo6OjY2NjY2MjI2LRwJAjI6Ojo6Ojo6Njo+Mg35zcnE0AEGNjo6Ojo6Ojo6Ojo5vYC0hAQEBQI+Ojo6Ojo+Pjo6QjEofCwUBAABBjo6Oj4+Pj4+Oj46NWDY1MCMKAUGPj46Pj4+Pj46PjpGMjo6AYS4BQI6Pj4+Pj4+Pjo6Oj4+PjoFhLABAkY+Pj4+Pj4+Oj46Pj4+OgmMtAECNj4+Pj4+QkI6Pj4+Pj4+BYi0AQpCPj4+Pj5CQj4+Pj4+Pj4FiLQBAjo+Pj4+QkJCPj4+Pj4+PgWMtAEGPj4+PkJCQkJCQkJCQkI+BYy0BQY+QkJCQkJCQkJCQkJCQj4FjLQBCj5CQkJCQkJCQkJCQkJCPgWMtAEGQkJCQkJCQkJCQkJCQkJCBYy4AQZCQkJCQkJCQkJCQkJCQkIFjLgBBkJGQkJCRkZGQkJGQkJCQgmMuAEGQkJGQkZGRkZCQkJCQkZCCYy4AQZCRkZGRkZGRkJCQkZCQkIFjLgFBj5GRkZGRkZGRkJGRkZGQgmM7KUyRkZGRkZGRkZGRkZGRkZGEZkg5VZGSkZGRkZGRkZGRkZGRkZKRkJKRkpGSkZGSkpKRkZGRkZGRkZKSkZKSkpKSkpKSkg==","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","jY2Ojo6OjoyOjY6Ojo6Ojo6Ojo6NjY6OjY6OhHJzc3Fzg42Ojo6Ojo6Ojo6MjY1/Y2JjYmN8jo6Pjo6Ojo6Oi29jAQEAAQACAAEBXm2PjY6Oj4p+W00BAAISGhYAAQBMXo+Ojo6PgF8vAQEAAiUsJwIAAAFBj42Pjo93NhYBLF2FiIiJhFoCAS9og42OjXEoEABEaI+Pjo+QZjQ3RGmDjY6LUAIAAY6Pj5CQj46Pj46OkI6QjohNAQEBj4V2ZmBmdoWPj46Qj4+Ohy8AAQBFOiISCxIhLjZqc46PkI6GIwABASkiDBwfHAoFAVtqkI+Pj4UkAAABABgtWWRaLhsAAUKPj5CPhiQAAQBOYHR+gH52TAABOHaGj4+FJQABA194j4+QkI1fAgAtZICOkIYjAiYuj46PkI+RkGUtAQ4ueY6QhiQAKCyRj5CQj5GQZC0AEC10jpCHJAAoLZCQkI+QkZBkLAASLHaOkIpKAAoQkZCPj5CRkWQtABAudo+RilICAACLjZCQkZCMZCsBFTV6j5CRejkZAihQeXp5c1Q0AhU6dISRkJGDZS8CAQAAAAABAAMBLVGQkJGRkI+LaFcmHQQAAQ0nSVeGiJKRkZGSkZB0ZzkzJCEiKTpZaJOSkZGRkZKRkpOQkpGRkpKRkZGRkpCTkpKRkpGSkpGSkpKSkpKRkZGSkZKSkg==","jY2Ojo6Ojo6Ojo6Ojo6OjY6Ojo6NjY6Ojo6Ojo6OjY2Ojo6Nj46Oj42MjI2NjY6OjY2NjY2Pjo2Ojo2OjIYBAQEBAQEBAQEBAQEBAQACdYuMhAAAAAABAAAAAQAAAQEBBxhvjYyIAQEBAQICAQEAAgEBAAEPLniNjYuIh4aGhoeHh4eAXToAAStdfY2Ojo6Pj4+PjY+OkIdaOwAiOWqGj4+Ojo6Ojo6OkI2OgQIAAV9ujo2Pj46Ojo6Ojo2QjWJWARolfYOPj4+Pj4+Pj4+Oj450EQoBaYSPj5CPj4+Pj4+Pj4+PkGoHAgpxj5CPkJCQj4+Pj4+PkI+NUQEPLXSQkJCQkJCPj4+Pj4+Ph3c+AjJ1hpCPj5CPkI+Qj4+Pj4+BYC0CQJCQkJCPkJCQkJCQkJCQj3YuECxOkJCQkJCQkJCQkJCQkJCDaiMMXWmRkJCQkJCQkJCQkJCPj2NOAAGOkJCPkJCQkJGRkJGQkJCROi0BI46SkJCQkZCQkZGQkJCQkJAqIQAuj5CQkZCRkZGRkZGRkZCIhQEBAmaQkZGRkZGRkZGRkJGRkG9jAQECgZCRkZCRkZGRkZGRkZGSWTsoKCmDkpGSkpGRkZGRkZGRko9ZOzo6O4OSkZGRkZGRkZGRkZKRk5GRkpKRk5KSkpKSkpKSkpKSkpGSkpKRk5KSkZKSkpKSkpKSkg==","jY2NjY2NjY2NjY2Ojo6Ojo2Ojo6NjY2OjY2OhHNyc3mOjY6Ojo6Ojo6Njo6NjYx9ZGBibIyOjo6Ojo6OjY2OilItAQEAAQACASAtjI2Njo6OjoR1PyEBDRkZGhYCGSJ0fI6Njo6OdSwTAQIYLSwsKAEAASxOjo6Ojo50CwIAWm+Hh4eAXDwBC0SOj4+Ojm4BAAFqeo6QjohqRAABQIiLj46LUAEAAY2Pj46Oj41eAQAtY4ONjoxpAgAAdX+Pjo+Kdk4BATuAjI6Qj3UpDwEiM0REREAjEwEoTo+Oj5COeDgWAAEWKSorIwEBATdTj4+Qj46BYDABAQEBAAEBAQEBYm2QkI+Qi2c7GwEiN01OTUgiEwE9WJCQkI+ITwIAAS5IYWJiWi8bAQFDj4+RkIcjAQABj4+QkJCQkF8BABEueI+QhiQBFReQkJGRkJCPYRcBEC11kJCHJAEmLZCQkJCQkI9lLAEQLXaQkIYkACgtkJCQkZGQkWUuARAtdo+QhyoAJSqNj5GQkJCLZCoBFDV6j5CLWwQBAVNkeHp6clYzAhU6c4WRkY9zAgECAQAAAAEBAQEBLFCRkZGRkY6DSigCAQEBAAECHSiFiJGRkZGRkZFYOiIjIyMiIyIzO5CRkZGRkpKRkpGSkZCRkZGRkpKSkpGSkpKRkZGRkZGRkZGSkZGRkZGRkZGSkg==","jY2NjY2NjY2Njo2Ojo6OjY6Njo6Njo2OjY2PhHNzdHiNjo2Njo2OjY2Ojo6NjYx8ZWBhbYyOjo2Ojo2OjY2PilMtAAEBAQEBAUlikI6Njo6OjoV0PyEBDBoaGhUBOkx+g4+Ojo6NdC0SAAIXLC0sKAMAAWBsjo6OjolUCQMBWnCGiId7KhgBIEmQj4+Oh0gCCAtpeo2PjYNHKgABQImOkI6FJAEmLI6Pjo6OkY1eAQErYn6OjoUjASYtjo+Pj4+Oj2EjAR1Gd46OhSQAJyyOjo+Pj4+PYy0AEC12jo+FKQEkKZCPj4+PjopgKAEQK3WNj4hPAgECjI+Qj5CIZz8CABEud46PjGcAAQBbXmNjXFc/JgAAECx3jo+PcwMBAQIaKy4BAgEBBAARLXWPj4+PjlItAAEBAQEOLiwsAQ8tdo+PkJCQbF05Ojs5OkRbRy0BG0R3j4+Pj4+QjmJjY2RkbY5kLAAsZIKPkJCEbWtri4qLiomEbEcPAUCJi5KQkIBeXl6MjpGQjodfPQAIRJGRkZCMXAIBAVNkeXlTSgIBAltrkJGRkJB0AgEAAAAAAAEAAAIDj5GQkZGRkY6CSigBAQEBAA4paYKSkpGRkZGRkZBZOiQjIiIjKjl5kpGRkpGRkZKRkpGRkZGRkZKRkpGSkpOSkpKRkZGSkZGRkZKRkZKSkpKSkpKSkg=="],"g":"lJSUlJSUlJSUlJSUlYuOlJSUlJSRiIuKiomQlZWVlZWVlZWVlZWVlZaQjY6Ol5SVlZWVlZWWlpaWlJSUlJSUlJSUlJSVkm9rlJSVlJWBMVk5LzBulZWVlpWVlZWVlZWWlZV/aWdwlZWVlZWWlpaWlpaWlZWVlZWVlZWVlJWJeUlBfpeVlJWCLz9XVBhZeZOWlpaCeWFpeY+Wk3hgO0ZZmJSWlpaWlpaXl5eXlZWVlZWVlZWVlZaCZyYXeJSUlJWCLzBiYgJJaJCWl5V3aC9HaImWkWdGAi5JlZaWlpaWlpaXl5eXlZWVlZWVlZWVlZSBZyYWdZSWlZaLZDuOk2dnaJKWlZd4ZQE6ZoyWkWhIAC5JlpaWlpaWlpaXl5eXlZWVlZWVlZWWkod6ZSUTZYSGhoV+Z0+QlHx8e5SXlpZ3ZwE8ZouXkWhHAS1JlpeWlpaWlpeXl5eXlZWWl5SVlZSXkWlnZSUHRGVmZ2dnZ2eSlpaWlpaXlpd4ZwE7ZouXkmhHAC5JlpeXl5eXl5eXmJeXlpaWlDU0NTU0NCAhIwgAEyIhIiIiISJpc5WYmJeXl5d4ZwA7Z4yXkmhHAC5Kl5eXl5eXl5iYmJiYlpaWliUkJCUkJCUcDgIBDiQkJCQkJCRpdJaXl5eXl5d4aAA7Z4yXkmhIAC5Kl5eXl5eXl5iYmJiYlpaWlmhnZ2doZ2dTLw0BN2doZ2dnZ2eSl5eYl5eXmJd4aAE7aIyYk2hIAC5KmJiXl5iYl5iYmZiYl5eWlomHhYeHh4aCfi4CTYeIiIeHh4eWmJiYl5eYmJh3aAA7aIyYk2hIAC5KmJeXmJiWl5eYmZiYl5eXl5aXmJiYmJeXlToCVJeXlpaXl5eXmJiYmJiYmJd5aAE7aIyYk2hIAC5KmJiYmJiOcXCXmZmZl5eXl5eXl5eXl5eYljwAUZaYmJeYmJiYmJiYmJiYmJl2YgE7aIyYk2hIAC5KmJiYmZiGZGGUlZmZl5eXlpeYl5eYmJeYlzoBUZeXl5eXl5eYmJiYmJiYmJheMgA7aI2Yk2hIAC5KmJmZmZiBLxZnc5mZmJh7aGhnamhoaGhpaCYCNF9iYmJiYmJiZn+MmZmZmJldMAA6aI2Zk2hIAC5KmJmZmJp+HAiIi5mZmJhnMDAwMC8wMDAvMgwAAQEBAAAAAAACHmiDmZmZmZhfLwA8ao2YlGlJAC5LmZmZmZV9AQKWmpqZmJhnLgIBAQAAAAAfLw8AFi4wMDAwMDBkZ2qDmZmZmZlWAQJal5qalGlJAC5LmZmZmWpVASmYmpqamZl7ZFxbXFtcXF5fYi0XJUpcY2NjY2N6e32MmZmZmItNARhcmpmZlGlJAC9LmZmZmVdFAT+Ym5qamZmZmZmZmZmZmZmZmEkuN2iMmZmZmZmampqampmZjWk6ATFhmZqZlGlJAC5LmpmZmQEBAFyZm5qamZmZmZmZmZmZmZmamUsvN2mMmZmZmZmampqampqahCwTAWF4mpqblGlJAC9LmpppTwEXLIKcm5uamZmZmZmZmZmZmZmamEowN2mMmZmZmZmampqampqbfQAHCG6BmZqZlWpJAC9KmJNWLQolQoqcmpubmZmZmZmZmZmZmZqZm1pFOGmMmpmZmZqampqampqTIgE8SZuZm5qblWpKASUxRgMVGmF7mZubnJubmpqampqampqamZqZmXNlOGqMmpqampqam5ubmZuRAgJZa5qbm5qblWpJAQAAAAAoMpqam5ubm5ubmpqampqampqampqbmXJmN2mMm5qampqbm5ubm5uXYF+Ik5ybm5ublmpKASwrRF2FjJucm5ucnJybmpqampqampqampqamnhqPm+Nmpqampqbm5ubm5uYb26Qm5ubm5ublHFSJjw8VG6Smpybm5ucnJycmpqampqampqampubm5iYepecm5ubm5ubm5ucnJubm5qdnJubm5ucnJudm5ycm5ybm5ycnJycnJycm5ubm5ubm5ubm5ubm5uakJmbm5ubm5ucnJycm5ubnJycnJybnJycnJycnJycnJycnJycnJycnJyc","gs":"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"};
+const GILX=188,GILY=958,GILW=460,GILH=36;                 // 控えるために切り出す帯 (1920x1080のゲーム画面での位置)
+const GDW=20,GDH=26,GDY=963-GILY,GGW=57,GGH=27,GGY=962-GILY;  // 数字の窓・「ギル」の窓の大きさと、帯の中での上端
+const GIL_SCR=[{k:'shop',name:'店',x0:201-GILX,pitch:21,comma:9,gil:32,pol:-1,g:null},{k:'menu',name:'メニュー',x0:415-GILX,pitch:19.5,comma:8.5,gil:28,pol:1,g:null}];
+const GIL_TG=0.7,GIL_TD=0.7,GIL_GAP=0.04;
+const gilDec=(s,w,hh)=>{const b=atob(s),a=new Float32Array(w*hh);let m=0;for(let i=0;i<a.length;i++){a[i]=b.charCodeAt(i);m+=a[i];}m/=a.length;let n=0;for(let i=0;i<a.length;i++){a[i]-=m;n+=a[i]*a[i];}return {z:a,n:Math.sqrt(n),w,h:hh};};
+const GIL_D=GIL_TPL.d.map(s=>gilDec(s,GDW,GDH));GIL_SCR[0].g=gilDec(GIL_TPL.gs,GGW,GGH);GIL_SCR[1].g=gilDec(GIL_TPL.g,GGW,GGH);
+const gilC=document.createElement('canvas');gilC.width=GILW;gilC.height=GILH;
+const gilX=gilC.getContext('2d',{willReadFrequently:true}),gilG=new Float32Array(GILW*GILH);
+let gilOn=true,gilLast=0,gilPrev=null,gilShopSeen=0;
+window.ff13Gil=null;   // {v:金額, at:読んだ時刻(ms), scr:'shop'|'menu', shopAt:店の画面が出始めた時刻(ms。まだなら0)}
+try{if(localStorage.getItem('dropReader.gil')==='0')gilOn=false;}catch(e){}
+{const c=document.getElementById('gilOn');c.checked=gilOn;c.onchange=()=>{gilOn=c.checked;try{localStorage.setItem('dropReader.gil',gilOn?'1':'0');}catch(e){}if(!gilOn){window.ff13Gil=null;gilPrev=null;}gilShow();};}
+function gilShow(){
+  const el=document.getElementById('gilLine'),g=window.ff13Gil;
+  el.textContent=!gilOn?'':g&&g.v!==null?'所持ギル：'+g.v.toLocaleString()+'（'+new Date(g.at).toLocaleTimeString()+' に'+(g.scr==='shop'?'店':'メニュー')+'の画面で控えた値）':'所持ギル：まだ控えていません（店かメニューを開くと控えます）';
+}
+// 帯の中の (x,y) を左上とする窓と、見本との一致 (-1〜1)
+function gilNcc(t,x,y){
+  if(x<0||y<0||x+t.w>GILW||y+t.h>GILH)return -1;
+  let m=0;for(let j=0;j<t.h;j++){const b=(y+j)*GILW+x;for(let i=0;i<t.w;i++)m+=gilG[b+i];}
+  m/=t.w*t.h;let c=0,q=0,k=0;
+  for(let j=0;j<t.h;j++){const b=(y+j)*GILW+x;for(let i=0;i<t.w;i++){const v=gilG[b+i]-m;c+=v*t.z[k++];q+=v*v;}}
+  return c/(Math.sqrt(q)*t.n+1e-6);
+}
+function gilLayout(n,s){const xs=[];let x=0;for(let i=0;i<n;i++){if(i>0&&(n-i)%3===0)x+=s.comma;xs.push(x);x+=s.pitch;}return {xs,gx:xs[n-1]+s.gil};}
+function gilRead(s){
+  let bn=0,bs=-1;
+  for(let n=1;n<=7;n++){
+    const X=Math.round(s.x0+gilLayout(n,s).gx);
+    for(let dx=-2;dx<=2;dx++)for(let dy=-1;dy<=1;dy++){const v=gilNcc(s.g,X+dx,GGY+dy);if(v>bs){bs=v;bn=n;}}
+  }
+  if(bs<GIL_TG)return null;
+  const xs=gilLayout(bn,s).xs;let out='';
+  for(const x of xs){
+    const X=Math.round(s.x0+x);let b1=-1,b2=-1,bd=-1;
+    for(let d=0;d<10;d++){
+      let v=-1;for(let dx=-2;dx<=2;dx++)for(let dy=-1;dy<=1;dy++){const r=s.pol*gilNcc(GIL_D[d],X+dx,GDY+dy);if(r>v)v=r;}
+      if(v>b1){b2=b1;b1=v;bd=d;}else if(v>b2)b2=v;
+    }
+    if(b1<GIL_TD||b1-b2<GIL_GAP)return null;
+    out+=bd;
+  }
+  if(bn>1&&out[0]==='0')return null;
+  return Number(out);
+}
+// ゲーム画面の範囲 (cx,cy,cw,ch) から帯を切り出して読む。同じ値が2回続けて読めたら控える
+function checkGil(src,sw,sh,cx,cy,cw,ch){
+  const now=Date.now();if(!gilOn||now-gilLast<480)return;gilLast=now;
+  const sx=cx+GILX*cw/1920,sy=cy+GILY*ch/1080,w=GILW*cw/1920,hh=GILH*ch/1080;
+  if(sx<0||sy<0||sx+w>sw||sy+hh>sh){gilPrev=null;return;}
+  gilX.drawImage(src,sx,sy,w,hh,0,0,GILW,GILH);
+  const im=gilX.getImageData(0,0,GILW,GILH).data;
+  for(let i=0,j=0;i<gilG.length;i++,j+=4)gilG[i]=0.299*im[j]+0.587*im[j+1]+0.114*im[j+2];
+  let got=null;
+  for(const s of GIL_SCR){const v=gilRead(s);if(v!==null){got={v,scr:s.k};break;}}
+  if(got&&got.scr==='shop'){
+    // 店の画面が1分以上出ていなかったあとに出たら、別の買い物を始めたとみなして、その時刻を覚える
+    // (同じ買い物の途中で、金額が読めない画面をはさんでも、別の買い物とみなさないように長めにしている)
+    if(now-gilShopSeen>60000){const o=window.ff13Gil||{v:null,at:0,scr:''};window.ff13Gil={v:o.v,at:o.at,scr:o.scr,shopAt:now};}
+    gilShopSeen=now;
+  }
+  if(got&&gilPrev&&gilPrev.v===got.v&&gilPrev.scr===got.scr){
+    const o=window.ff13Gil;
+    if(!o||o.v!==got.v||o.scr!==got.scr||now-o.at>1500){window.ff13Gil={v:got.v,at:now,scr:got.scr,shopAt:o?o.shopAt:0};gilShow();}
+    else o.at=now;
+  }
+  gilPrev=got;
+}
+gilShow();
+
 function newGameReset(){
+  window.ff13Gil=null;gilPrev=null;gilShopSeen=0;gilShow();
   let ok=false;
   try{if(trackOn&&trackFrame.contentWindow&&typeof trackFrame.contentWindow.executeFullReset==='function'){trackFrame.contentWindow.executeFullReset();ok=true;}}catch(e){}
   battle=0;inEv=false;miss=0;best=[null,null,null,null];  // 読みかけの結果があっても、前の走りの分なので捨てる
@@ -669,6 +749,7 @@ function processFrame(src,sw,sh){
         calib={stage:'coarse',i:0,list:null,best:{s:-1},t0:performance.now(),auto:true};
       }
     }
+    checkGil(src,sw,sh,cx,cy,cw,ch);
     // まず「ITEMS」の見出しの周りだけを計算して確かめ、見出しが出ているときだけ全体を計算する
     drawGame(wctx,src,sw,sh,cx,cy,cw,ch,W,H,true);computeHP(true);
     checkNewGame();
