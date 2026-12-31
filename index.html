@@ -44,6 +44,11 @@ details.panel a{color:#9fe3f5}
 #gilRow{font-size:12px;color:#9fb3c8;margin-top:6px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 #gilRow label{display:flex;gap:4px;align-items:center;cursor:pointer;white-space:nowrap}
 #gilLine b{color:#e8f1f8;font-size:14px}
+#verdictLine{font-size:13px;margin-top:6px;padding:5px 8px;border-left:3px solid #6b7c8a;background:rgba(0,0,0,.18);color:#cfd8de}
+#verdictLine b{font-size:14px;margin:0 6px}
+#verdictLine.ok{border-color:#4ad08a}#verdictLine.ok b{color:#7ff0b0}
+#verdictLine.warn{border-color:#e0b040}#verdictLine.warn b{color:#ffd76a}
+#verdictLine.ng{border-color:#e06060}#verdictLine.ng b{color:#ff9a9a}
 #meter{font-size:12px;color:#aab4bb;margin-top:6px;font-style:normal;font-weight:normal;line-height:1.5}
 .nimg{height:46px;vertical-align:middle}
 .himg{height:24px;vertical-align:middle;margin-right:4px}
@@ -80,7 +85,7 @@ details.panel a{color:#9fe3f5}
 </header>
 <main>
 <div class="panel res"><h2>最新の戦闘結果（ITEMS）</h2><div id="result"><span class="none">まだありません</span></div>
-<div id="meter"></div><div id="gilRow"><label title="店の画面とメインメニューの左下に出る所持ギルを、1秒に2回だけ確かめて控えます。外すと控えるのをやめます"><input type="checkbox" id="gilOn" checked>所持ギルを控える</label><span id="gilLine"></span></div></div>
+<div id="meter"></div><div id="gilRow"><label title="店の画面とメインメニューの左下に出る所持ギルを、1秒に2回だけ確かめて控えます。外すと控えるのをやめます"><input type="checkbox" id="gilOn" checked>所持ギルを控える</label><span id="gilLine"></span></div><div id="verdictLine" hidden></div></div>
 <div class="panel"><h2>読み取った瞬間の画面</h2><canvas id="snap" width="640" height="226"></canvas>
 <div class="note">数字が読めない時（？）は、この画像で確かめてください。</div></div>
 <div class="panel" style="grid-column:1/3"><h2>履歴（新しい順）<button id="clear" class="sub" style="float:right;margin-top:-4px">履歴を消す</button></h2><div id="hist"></div></div>
@@ -723,6 +728,13 @@ function checkGil(src,sw,sh,cx,cy,cw,ch){
   }
   gilPrev=got;
 }
+// このページを中に入れて表示している親ページが、買い物の判定を知らせてきたら、1行で出す
+window.ff13SetVerdict=function(d){
+  const el=document.getElementById('verdictLine');if(!d||!d.main){el.hidden=true;return;}
+  const key=JSON.stringify(d);if(el.dataset.k===key)return;el.dataset.k=key;
+  el.hidden=false;el.className=d.cls==='ok'||d.cls==='warn'||d.cls==='ng'?d.cls:'';el.textContent='';
+  const b=document.createElement('b');b.textContent=String(d.main);el.append('買い物（'+String(d.tab)+'）：',b,String(d.sub||''));
+};
 gilShow();
 
 function newGameReset(){
