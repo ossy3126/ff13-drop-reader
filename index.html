@@ -739,6 +739,8 @@ gilShow();
 
 function newGameReset(){
   window.ff13Gil=null;gilPrev=null;gilShopSeen=0;gilShow();
+  // このページを中に入れて表示している親ページにも、ニューゲームを知らせる (ほかのツールが前の走りの入力を消せるように)
+  try{if(window.parent!==window)window.parent.postMessage({type:'ff13-newgame'},'*');}catch(e){}
   let ok=false;
   try{if(trackOn&&trackFrame.contentWindow&&typeof trackFrame.contentWindow.executeFullReset==='function'){trackFrame.contentWindow.executeFullReset();ok=true;}}catch(e){}
   battle=0;inEv=false;miss=0;best=[null,null,null,null];  // 読みかけの結果があっても、前の走りの分なので捨てる
